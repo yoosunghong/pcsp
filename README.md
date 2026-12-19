@@ -119,7 +119,7 @@ the public write-up is on the
 
 - [`research/`](research/) — environments, PCSP models, training, evaluation,
   persona data, paper source, and generated experiment artifacts.
-- [`ue/cnzoi/`](ue/cnzoi/) — UE 5.8 project, C++ runtime, authored affordances,
+- [`ue/cnzoi/`](ue/cnzoi/) — UE 5.9 project, C++ runtime, authored affordances,
   Behavior Trees, Mass integration, demo map, HUD assets, and telemetry tools.
 - [`research/paper/cog2026_main/`](research/paper/cog2026_main/) — active COG
   2026 Main Track manuscript source.
@@ -144,7 +144,7 @@ The active execution contract is a 33-dimensional observation, a cached
 
 Requirements:
 
-- a complete Unreal Engine 5.8 source/toolchain installation;
+- a complete Unreal Engine 5.9 source/toolchain installation;
 - Visual Studio 2022 with the C++ game-development workload; and
 - the ONNX model and persona cache under `Content/PCSP/`.
 

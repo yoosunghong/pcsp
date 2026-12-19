@@ -27,7 +27,7 @@ def main():
     parser.add_argument("--warmup", type=float, default=5)
     parser.add_argument("--resolution", default="1280x720")
     parser.add_argument("--map", default="/Game/PCSP/Maps/Map_PCSPDistrict_Portfolio_Visual")
-    parser.add_argument("--engine", type=Path, default=Path("C:/Program Files/Epic Games/UE_5.8/Engine/Binaries/Win64/UnrealEditor.exe"))
+    parser.add_argument("--engine", type=Path, default=Path("E:/UE/UE_5.9/Engine/Binaries/Win64/UnrealEditor.exe"))
     parser.add_argument("--timeout", type=float, default=240)
     parser.add_argument("--offscreen", action="store_true")
     parser.add_argument("--null-rhi", action="store_true", help="Functional smoke only, never performance evidence")

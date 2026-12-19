@@ -10,7 +10,7 @@
 param(
     [Parameter(Mandatory = $true)]
     [string[]] $TracePath,
-    [string] $InsightsExe = "C:\Program Files\Epic Games\UE_5.8\Engine\Binaries\Win64\UnrealInsights.exe"
+    [string] $InsightsExe = "E:\UE\UE_5.9\Engine\Binaries\Win64\UnrealInsights.exe"
 )
 
 $ErrorActionPreference = "Stop"
