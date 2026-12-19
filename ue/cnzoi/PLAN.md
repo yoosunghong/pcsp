@@ -32,6 +32,31 @@ Movement is an execution detail, not a policy action. The policy should output s
 
 ## Current Portfolio Focus
 
+### Improvement plan P0: observation contract and public evidence (2026-12-19)
+
+- [x] Add `PCSPObservationContract` (v3 reference encoder plus the two legacy
+      encoders as pure functions) and route the Mass processor and the Actor
+      observation component through the legacy functions. Intended to be
+      behaviour-preserving.
+- [x] Add `PCSP.ObservationContract.*` automation tests reading
+      `research/data/obs_contract/`. See `docs/contracts/observation-contract.md`.
+- [ ] **Build `cnzoiEditor Win64 Development` and run the tests.** Nothing in
+      this block has been compiled; the authoring machine had no UE 5.8.
+- [ ] Replay one recorded session to confirm the legacy vectors are unchanged
+      by the refactor.
+- [ ] Keep the raw model index beside the UE action in Mass intent/history and
+      async results.
+- [ ] Add the city observation mode behind a console variable defaulting to
+      legacy, then compare legacy and candidate on one recorded city state.
+- [x] Replace the README link to the untracked `PORTFOLIO.md`; record the three
+      quoted measurements with conditions in
+      `docs/validation/measurement-provenance.md`.
+- [ ] Recover the raw all-Mass and matched-scaling sessions and track summary
+      CSV, hardware, build, command and hashes.
+
+No research API contract, observation schema, action ontology or export format
+changed. `research/PLAN.md` carries the matching entry.
+
 ### Packaged Shipping presentation repair (2026-09-06)
 
 - [x] Route packaged world clicks explicitly through a transparent lowest-Z HUD

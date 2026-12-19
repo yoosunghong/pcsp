@@ -1,0 +1,148 @@
+# v3-base observation and model contract (Python ↔ UE)
+
+Status: 2026-12-19. Python side reproduced and tested. UE side written but **not
+compiled or run** — UE 5.8 was not installed on the machine that made this change.
+Every UE number below comes from a Python transcription of the UE encoders and is
+labelled as such.
+
+The deployed `full` policy reads 33 floats produced by
+`src/env/mini_inzoi_v3.py::MiniInzoiV3Env._make_obs` for a 4-agent scene. Copying
+the ONNX file to Unreal does not make Unreal describe a situation the same way.
+This contract pins the 4-agent case down as data so the difference can be
+reproduced and then closed. It says nothing yet about the city map.
+
+## Files
+
+| Path (from `research/`) | Role |
+| --- | --- |
+| `src/eval/obs_contract.py` | Scene definitions, slot names, validated 300×64 persona table |
+| `data/obs_contract/v3_base_scenes.inputs.json` | 19 scenes × 4 agents. The only file an encoder may read |
+| `data/obs_contract/v3_base_scenes.expected.json` | Expected 33 floats from the real `_make_obs`, plus 20 logits (PyTorch, ONNX, ONNX with zero persona). Comparison only |
+| `scripts/build_obs_contract_fixture.py` | Writes the fixture and the export manifest; `--check` verifies them |
+| `scripts/test_obs_contract.py` | Layout, scene coverage, failure inputs, single-vs-batch ONNX |
+| `scripts/compare_obs_contract_ue.py` | 33-slot error table and logits change for the UE encoders |
+| `results/obs_contract/export_manifest.json` | SHA-256 of checkpoint, raw embeddings, ONNX and persona table (research and UE copies) |
+| `results/obs_contract/logits_python_vs_onnx.csv` | 20-output comparison per scene/agent |
+| `results/obs_contract/obs_slot_error_python_transcription.csv` | 33-slot error table |
+| `results/obs_contract/logits_change_python_transcription.csv` | Logits change when a UE encoder replaces the contract vector |
+
+## Reproduce
+
+From `research/`. The conda environment on this machine is `pcsp`; `AGENTS.md`
+calls it `paper`.
+
+```powershell
+conda run -n pcsp python scripts/build_obs_contract_fixture.py --check
+conda run -n pcsp python scripts/test_obs_contract.py
+conda run -n pcsp python scripts/compare_obs_contract_ue.py --transcription
+```
+
+After the UE automation test has run (see
+[`ue/cnzoi/docs/contracts/observation-contract.md`](../../../ue/cnzoi/docs/contracts/observation-contract.md)):
+
+```powershell
+conda run -n pcsp python scripts/compare_obs_contract_ue.py --transcription --dump ../ue/cnzoi/Saved/PCSP/ObsContract/ue_observations.json
+```
+
+With both flags the script fails if the transcription and the UE dump differ by
+more than 1e-6, or if the UE reference encoder does not reproduce the Python
+vectors.
+
+## Slot layout (index from 0)
+
+| Slots | Meaning | Support |
+| --- | --- | --- |
+| 0–1 | grid x, y ÷ 5 | {0, .2, .4, .6, .8, 1} |
+| 2 | hour ÷ 23 | 24 values, hour 23 is exactly 1 |
+| 3–10 | hunger, sleep, social, leisure, hygiene, fitness, work, learning | [0, 1] |
+| 11–18 | one-hot of the Manhattan-nearest object: bed, kitchen, gym, library, desk, sofa, bathroom, park. Earlier object wins a tie. Never all-zero | {0, 1} |
+| 19 | other agents within Chebyshev distance 1, ÷ 4 | {0, .25, .5, .75} |
+| 20 | own previous **raw** action ∈ {6, 7, 14} | {0, 1} |
+| 21 | own previous raw action = 7 | {0, 1} |
+| 22 | repeat_count ÷ 6 (cap 6) | 7 values |
+| 23 | novelty_steps ÷ 20 (cap 20) | 21 values |
+| 24–32 | the other three agents in fixed index order: absolute x ÷ 5, y ÷ 5, previous raw action ÷ 19 | [0, 1] |
+
+Slots 11–21 are compared exactly; the rest within 1e-6.
+
+## Scenes
+
+19 scenes, 76 agent rows: reset state (seed 0), four corners, four nearest-object
+ties, a placement where nearest-first and index order disagree, four agents in
+one cell with extreme needs, repeat/novelty caps, hour 23 and hour 0, a seeded
+37-cycle rollout, and five twin pairs that differ only in agent 0's previous raw
+action — 5/14, 6/7, 16/18, 4/13, 17/19. Four of those pairs are folded into one
+UE action by `V3ToUE`; 6/7 is the pair the two social flags must separate.
+
+Persona IDs include 1, 124, 125 and 300 so both ends of the table and the
+1,024-NPC replication boundary (`(Index % 300) + 1`) are exercised.
+
+## Results
+
+### Model files
+
+| Check | Result |
+| --- | --- |
+| UE `active_ablation.txt` | `full` |
+| `pcsp_actor_full.onnx` = UE `Models/pcsp_actor.onnx` | SHA-256 `030b21cd…7ce2862`, identical |
+| `persona_embeddings_full.json` = UE `Data/persona_embeddings.json` | SHA-256 `c9cb1f7f…84a379d`, identical |
+| Persona table | 300 × 64, all finite, 300 distinct rows, row norms 1 ± 1.2e-7 |
+| Lineage: `results/pcsp_v3/full/policy.pt` projection of `persona_embeddings_300.npy` vs the table | max abs error 1.7e-7 (ID 1: 4.5e-8, ID 300: 7.4e-8) |
+| ID mapping | row = persona_id − 1 |
+
+Rejected by `PersonaTable` / `validate_*` and covered by tests: ID 0, −1, 301,
+non-integer IDs; 299 rows; 63 columns; integer dtype; NaN; Inf; header mismatch;
+truncated table or row; 32-float observation; NaN observation; raw action 20;
+3-agent scene.
+
+### PyTorch → ONNX, 20 logits
+
+76 rows, each with its own persona. Max abs error 4.8e-6 against a proposed
+tolerance of 1e-3; no top-1 change. ONNX single-row, 76-row batch and shuffled
+batch agree within the same tolerance. The smallest top-1 margin in the set is
+0.0093, about 2,000 times the largest error.
+
+Not yet done: the same comparison through UE's NNE runtime, individually and
+batched. `PCSPInferenceReplay.cpp` compares UE sync against UE batch only.
+
+### UE encoders vs the contract (Python transcription, 76 rows)
+
+The scene is placed into each UE encoder as favourably as the data allows; the
+adapter choices are listed in the UE document.
+
+| | Actor/BT encoder | Mass encoder |
+| --- | --- | --- |
+| Slots that differ | 23 of 33 | 19 of 33 |
+| Matching slots | 0–1, 3–10 | 0–1, 3–10, 19, 21–23 |
+| Values outside [0, 1] | 206 | 0 |
+| Max abs logit change | 10.44 | 5.97 |
+| Median abs logit change | 3.69 | 3.19 |
+| Mean JS divergence, base 2, T = 1 | 0.256 bits | 0.204 bits |
+| Top-1 action changed | 31 / 76 (40.8%) | 30 / 76 (39.5%) |
+
+Per-slot causes:
+
+| Slot | Actor/BT | Mass |
+| --- | --- | --- |
+| 2 | 600 s day phase, hour ÷ 24 instead of ÷ 23 | same |
+| 11–18 | category of the overlapped zone in UE order (Eat first), all-zero outside a zone | category of the previous intent, UE order |
+| 19 | count ÷ 10 | matches at population 4; depends on population elsewhere |
+| 20–21 | mean affinity, recency | UE action after `V3ToUE`, so raw nap (5) reads as social |
+| 22–23 | sin/cos of an 1,800 s cycle, can be negative | match when run length = novelty_steps |
+| 24–32 | nearest three, relative coordinates in [−1, 1], action 0 | all zero |
+
+The top-1 rates measure how far the 4-agent situation description moves, with
+the persona held fixed. They are not a behaviour-quality measurement and do not
+transfer to the 1,024-NPC city, where no 4-agent scene exists.
+
+## What this does not cover
+
+- The UE code is unbuilt. The transcription result needs confirming with the UE
+  dump before it is quoted as a UE measurement.
+- City mapping (§2.3 step 4 of the improvement plan): zone ↔ object table,
+  unmapped zones, fixed three vs nearest three, distance thresholds, padding,
+  observation age under async inference.
+- Needs initial values, decay and restore amounts, and time units across the
+  three paths.
+- Runtime switch. The contract encoder is not wired into the Mass processor or
+  the Actor component; both still send the legacy vector.

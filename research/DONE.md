@@ -830,3 +830,27 @@ Interpretation: the case study produces both positive and negative qualitative e
 - Recorded Python/UE observation and action-semantic differences as follow-up
   validation needs, not completed repairs. No code, reward contract, checkpoint,
   experiment or manuscript changed; no retraining or benchmark was run.
+
+## 2026-12-19 - Observation/model contract fixture (improvement plan P0-B)
+
+- Added `src/eval/obs_contract.py`, `scripts/build_obs_contract_fixture.py`,
+  `scripts/test_obs_contract.py` and `scripts/compare_obs_contract_ue.py`.
+  Fixture: `data/obs_contract/v3_base_scenes.{inputs,expected}.json`, 19
+  four-agent scenes, expected vectors from the real `MiniInzoiV3Env._make_obs`.
+  Report: `docs/integration/observation-contract.md`. Supports PLAN Active
+  Direction "Improvement plan P0-B".
+- Model files: UE `active_ablation.txt` is `full`; ONNX and persona table hashes
+  match between `results/export_ue5/*_full.*` and `ue/cnzoi/Content/PCSP/`. The
+  300x64 table reproduces from `results/pcsp_v3/full/policy.pt` with max abs
+  error 1.7e-7; row = persona_id - 1.
+- PyTorch vs ONNX on 76 rows: max abs logit error 4.8e-6, no top-1 change;
+  single, batch and shuffled-batch ONNX agree. Six test groups pass, including
+  rejected IDs, shapes and non-finite values.
+- UE legacy encoders vs the contract, from a Python transcription (not a UE
+  run): Actor differs in 23/33 slots and Mass in 19/33; top-1 changes in 31/76
+  and 30/76 rows; Actor emits 206 values outside [0,1]. Artifacts under
+  `results/obs_contract/*_python_transcription.*`.
+- Not done: the UE build and automation run (UE 5.8 absent on this machine), UE
+  NNE logits, city mapping, needs dynamics comparison. No checkpoint, export,
+  observation schema, action ontology or manuscript changed; nothing retrained.
+- Environment note: the conda environment here is `pcsp`, not `paper`.

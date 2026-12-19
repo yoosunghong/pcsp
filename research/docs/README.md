@@ -7,6 +7,7 @@ Read the smallest document that answers the current task. `PLAN.md` is the activ
 | Environment design | [design/mini-inzoi-v3/README.md](design/mini-inzoi-v3/README.md) | v3 action, observation, reward, and compatibility decisions |
 | Evaluation evidence | [evaluations/](evaluations/) | Frozen protocols and result-bound interpretation |
 | UE bridge evidence | [integration/ue-simulation-tier-behavior.md](integration/ue-simulation-tier-behavior.md) | Actor/Mass behavior-preservation validation |
+| Observation/model contract | [integration/observation-contract.md](integration/observation-contract.md) | 33-slot v3-base contract, reference scenes, Python/ONNX/UE comparison |
 
 ## Maintenance rules
 
