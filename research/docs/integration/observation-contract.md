@@ -1,9 +1,10 @@
 # v3-base observation and model contract (Python ↔ UE)
 
-Status: 2026-12-19. Python side reproduced and tested. UE side written but **not
-compiled or run** — UE 5.8 was not installed on the machine that made this change.
-Every UE number below comes from a Python transcription of the UE encoders and is
-labelled as such.
+Status: 2026-12-20. Python side reproduced and tested. UE side built and run on
+UE 5.9.0. The UE numbers below were first produced by a Python transcription of
+the UE encoders; the UE dump reproduces them exactly (max abs difference 0 over
+76 rows, `results/obs_contract/*_ue_dump.*`), and the UE reference encoder
+matches Python with zero error.
 
 The deployed `full` policy reads 33 floats produced by
 `src/env/mini_inzoi_v3.py::MiniInzoiV3Env._make_obs` for a 4-agent scene. Copying
@@ -102,8 +103,14 @@ tolerance of 1e-3; no top-1 change. ONNX single-row, 76-row batch and shuffled
 batch agree within the same tolerance. The smallest top-1 margin in the set is
 0.0093, about 2,000 times the largest error.
 
-Not yet done: the same comparison through UE's NNE runtime, individually and
-batched. `PCSPInferenceReplay.cpp` compares UE sync against UE batch only.
+The same comparison through UE's NNE runtime (2026-12-20, UE 5.9.0,
+`NNERuntimeORTCpu`, test `PCSP.ObservationContract.NNELogitsMatchOnnx`): max abs
+error 0 on all 76 rows against the stored `logits_onnx`, for the shipped sync
+path, for `pcsp.PolicyMode 2` against `logits_onnx_zero_persona`, and for one
+dynamic 76-row batch in fixture order and in reverse order. No top-1 change.
+Per-row table: `results/obs_contract/logits_ue_nne_vs_onnx.csv`. The inputs are
+the Python observation vectors, so this covers the model runtime only, on one
+machine and one CPU; it says nothing about the UE encoders.
 
 ### UE encoders vs the contract (Python transcription, 76 rows)
 
@@ -137,8 +144,8 @@ transfer to the 1,024-NPC city, where no 4-agent scene exists.
 
 ## What this does not cover
 
-- The UE code is unbuilt. The transcription result needs confirming with the UE
-  dump before it is quoted as a UE measurement.
+- Whether extracting the legacy encoders left the runtime vectors unchanged. No
+  recorded session with observation vectors is available to replay.
 - City mapping (§2.3 step 4 of the improvement plan): zone ↔ object table,
   unmapped zones, fixed three vs nearest three, distance thresholds, padding,
   observation age under async inference.

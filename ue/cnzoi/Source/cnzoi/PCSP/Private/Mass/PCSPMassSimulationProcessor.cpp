@@ -395,10 +395,11 @@ void UPCSPMassSimulationProcessor::Execute(FMassEntityManager& EntityManager, FM
 		double PolicyMicros)
 	{
 		Intent.Action = Action;
+		Intent.RawActionIndex = FPCSPMassHistoryFragment::PackRawActionIndex(PolicyActionIndex);
 		Intent.Category = UPCSPPolicySubsystem::ActionToCategory(Intent.Action);
 		Intent.NextDecisionTime = Now +
 			FMath::Max(0.1f, CVarPCSPMassDecisionInterval.GetValueOnGameThread());
-		History.AddDecision(Action, Now);
+		History.AddDecision(Action, Now, PolicyActionIndex);
 		WindowPolicyMicros += PolicyMicros;
 		++WindowDecisions;
 
@@ -721,6 +722,7 @@ void UPCSPMassSimulationProcessor::Execute(FMassEntityManager& EntityManager, FM
 					else
 					{
 						Action = Policy->RunInference(Observation, Persona.PersonaId, DecisionSeed);
+						PolicyActionIndex = Policy->GetLastSelectedActionIndex();
 					}
 				}
 				else

@@ -25,11 +25,15 @@
             hashes and checkpoint lineage.
       - [x] PyTorch -> ONNX 20-logit comparison on 76 rows (max abs error 4.8e-6).
       - [x] UE reference encoder, extraction of the two legacy encoders, and
-            automation tests written. **Not built or run: no UE 5.8 on the
-            authoring machine.**
-      - [ ] Build UE, run `PCSP.ObservationContract`, confirm the Python
-            transcription against the UE dump.
-      - [ ] UE NNE individual and batch logits against the stored ONNX logits.
+            automation tests written.
+      - [x] Build UE (5.9.0), run `PCSP.ObservationContract`, confirm the Python
+            transcription against the UE dump (2026-12-20: 3/3 pass, max abs
+            difference 0; `results/obs_contract/*_ue_dump.*`).
+      - [x] Raw model index retained beside the UE action in Mass
+            intent/history (stored only; observation unchanged).
+      - [x] UE NNE individual and batch logits against the stored ONNX logits
+            (2026-12-20: max abs error 0 on 76 rows, sync / zero-persona /
+            batch / reversed batch; `results/obs_contract/logits_ue_nne_vs_onnx.csv`).
       - [ ] City mapping as a new versioned observation mode (zone/object table,
             neighbour choice, raw-action retention).
       Contract status: observation schema, action ontology, export format and

@@ -2,6 +2,40 @@
 
 Use this file to record completed UE5 work, important implementation decisions, generated artifact paths, failed attempts, and follow-up requirements.
 
+## 2026-12-20 - UE 5.9 migration, first build of the observation contract
+
+- Moved the project from UE 5.8 to UE 5.9.0 (CL 61469031, `E:\UE\UE_5.9`):
+  `EngineAssociation` 5.9, `BuildSettingsVersion.V8`, `Unreal5_9` include order.
+  `cnzoiEditor Win64 Development` built with no source changes. Tool defaults
+  (`editor_python.py`, `run_evaluation.py`, `export_insights_stats.ps1`) point at
+  the new install.
+- V8 compiles `Tests/` only for Editor targets. `Source/cnzoi/Tests` therefore
+  drops out of Game/Shipping builds; the Editor target is unaffected.
+- Removed 13 include paths for `Variant_*` folders that no longer exist; they
+  were the only build warnings.
+- All 12 `PCSP.*` automation tests pass under `-nullrhi`, including the three
+  `PCSP.ObservationContract` tests that had never been compiled.
+- `compare_obs_contract_ue.py --transcription --dump`: transcription vs UE dump
+  max abs difference 0; reference encoder vs Python 0. Actor 23/33 slots differ,
+  Mass 19/33; top-1 changes 31/76 and 30/76. These are now UE measurements.
+- Raw model index is kept beside the UE action: `FPCSPMassIntentFragment::RawActionIndex`,
+  `FPCSPMassHistoryFragment::RawActionIndices` (+ `LatestRawActionIndex`),
+  `FPCSPMassAgentSnapshot`, and `UPCSPPolicySubsystem::GetLastSelectedActionIndex`
+  for the unsampled sync path. Stored only; the legacy observation and
+  `RepeatRun` are unchanged. `PCSP.Mass.HudHistoryRing` covers it.
+- Added `Tests/PCSPNNELogitsTests.cpp` (`PCSP.ObservationContract.NNELogitsMatchOnnx`).
+  It feeds the 76 Python observation vectors to `NNERuntimeORTCpu` and compares
+  with the logits Python onnxruntime stored in `v3_base_scenes.expected.json`:
+  max abs error 0 for `RunInferenceWithLogits` in a transient Game world, for
+  `pcsp.PolicyMode 2` against the zero-persona logits, and for one `[76, *]`
+  batch in fixture and reverse order; no top-1 change. Per-row output:
+  `Saved/PCSP/ObsContract/logits_ue_nne_vs_onnx.csv`, copied to
+  `research/results/obs_contract/`. 13/13 `PCSP.*` tests pass.
+- Not done: Blueprint compile check, the 16-agent Simulate PIE smoke, cooked or
+  Shipping builds, and any rendered run on 5.9. Content has not been resaved.
+- Still open: replaying a recorded session against the refactor (no session with
+  observation vectors exists locally) and the city observation mode.
+
 ## 2026-12-19 - Observation contract code and tests (unbuilt)
 
 - Added `PCSP/Public/Inference/PCSPObservationContract.h` and its `.cpp`:

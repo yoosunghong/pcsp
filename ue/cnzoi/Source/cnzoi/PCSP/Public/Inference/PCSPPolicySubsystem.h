@@ -109,6 +109,13 @@ public:
 	/** Consume a completed batch without blocking. Game-thread only. */
 	bool TryConsumeAsyncBatch(FPCSPAsyncInferenceBatchResult& OutResult);
 
+	/**
+	 * Raw model index chosen by the most recent sync RunInference call, or
+	 * INDEX_NONE when that call skipped ONNX (BTOnly, not ready, bad input).
+	 * Game-thread only; read it immediately after the call it describes.
+	 */
+	int32 GetLastSelectedActionIndex() const { return LastSelectedActionIndex; }
+
 	/** Model action index -> UE semantic action mapping shared by sync/async paths. */
 	static EPCSPActionType ActionFromModelIndex(int32 ActionIndex);
 

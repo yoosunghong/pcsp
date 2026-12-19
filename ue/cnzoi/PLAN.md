@@ -4,8 +4,10 @@ This document is the active implementation plan for the Unreal Engine 5 side of 
 
 ## Engine and Editor Automation Baseline
 
-- Target engine: Unreal Engine 5.8 (`EngineAssociation` 5.8, Build Settings V7,
-  UE 5.8 include order).
+- Target engine: Unreal Engine 5.9 (`EngineAssociation` 5.9, Build Settings V8,
+  UE 5.9 include order). Migrated from 5.8 on 2026-12-20 with no source changes.
+  V8 compiles a module's `Tests/` folder only for Editor targets, so the
+  `PCSP.*` automation tests are no longer part of Game/Shipping builds.
 - Editor automation: Unreal's official `ModelContextProtocol` and
   `AllToolsets` plugins, served at `http://127.0.0.1:8000/mcp`.
 - Migration gate: `cnzoiEditor Win64 Development` must build cleanly, all PCSP
@@ -32,7 +34,7 @@ Movement is an execution detail, not a policy action. The policy should output s
 
 ## Current Portfolio Focus
 
-### Improvement plan P0: observation contract and public evidence (2026-12-19)
+### Improvement plan P0: observation contract and public evidence (2026-12-19, built 2026-12-20)
 
 - [x] Add `PCSPObservationContract` (v3 reference encoder plus the two legacy
       encoders as pure functions) and route the Mass processor and the Actor
@@ -40,12 +42,22 @@ Movement is an execution detail, not a policy action. The policy should output s
       behaviour-preserving.
 - [x] Add `PCSP.ObservationContract.*` automation tests reading
       `research/data/obs_contract/`. See `docs/contracts/observation-contract.md`.
-- [ ] **Build `cnzoiEditor Win64 Development` and run the tests.** Nothing in
-      this block has been compiled; the authoring machine had no UE 5.8.
+- [x] Build `cnzoiEditor Win64 Development` and run the tests (2026-12-20,
+      UE 5.9.0 CL 61469031): clean build, all `PCSP.*` tests pass (13 with the NNE logits test). The UE dump
+      equals the Python transcription exactly (max abs difference 0), so the
+      23/33 and 19/33 slot differences are now UE measurements.
 - [ ] Replay one recorded session to confirm the legacy vectors are unchanged
-      by the refactor.
-- [ ] Keep the raw model index beside the UE action in Mass intent/history and
-      async results.
+      by the refactor. Blocked: no recorded session with observation vectors
+      exists locally, and no pre-refactor binary was kept.
+- [x] Keep the raw model index beside the UE action in Mass intent/history and
+      async results (2026-12-20). `FPCSPMassIntentFragment::RawActionIndex`,
+      `FPCSPMassHistoryFragment::RawActionIndices`, and the HUD snapshot carry
+      it; sync, sampled-sync and async paths all fill it, fallbacks store
+      `INDEX_NONE`. Nothing reads it yet: the legacy observation is unchanged.
+- [x] Compare UE NNE logits with the stored ONNX logits (2026-12-20).
+      `PCSP.ObservationContract.NNELogitsMatchOnnx`: max abs error 0 on 76 rows
+      for the shipped sync path, zero-persona mode, and a dynamic 76-row batch
+      in both orders.
 - [ ] Add the city observation mode behind a console variable defaulting to
       legacy, then compare legacy and candidate on one recorded city state.
 - [x] Replace the README link to the untracked `PORTFOLIO.md`; record the three

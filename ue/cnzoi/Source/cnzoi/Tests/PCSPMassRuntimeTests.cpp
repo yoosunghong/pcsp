@@ -80,6 +80,39 @@ bool FPCSPMassHistoryTest::RunTest(const FString& Parameters)
 	}
 	TestEqual(TEXT("Repeat run saturates at MAX_NOVEL_STEPS"),
 		static_cast<int32>(Saturated.RepeatRun), FPCSPMassHistoryFragment::MaxRepeatRun);
+
+	// Raw model indices are kept beside the folded UE action. V3ToUE maps both
+	// sleep (4) and rest_alone (13) to RestAlone, and nap (5) to RestWithOthers;
+	// the raw index is the only place that distinction survives.
+	FPCSPMassHistoryFragment Raw;
+	TestEqual(TEXT("Empty history has no raw index"), Raw.LatestRawActionIndex(),
+		static_cast<int32>(INDEX_NONE));
+	TestEqual(TEXT("sleep and rest_alone fold into one UE action"),
+		UPCSPPolicySubsystem::ActionFromModelIndex(4), UPCSPPolicySubsystem::ActionFromModelIndex(13));
+	Raw.AddDecision(UPCSPPolicySubsystem::ActionFromModelIndex(4), 0.f, 4);
+	Raw.AddDecision(UPCSPPolicySubsystem::ActionFromModelIndex(13), 1.f, 13);
+	TestEqual(TEXT("Newest raw index is retained"), Raw.LatestRawActionIndex(), 13);
+	TestEqual(TEXT("Older raw index is retained beside its action"),
+		static_cast<int32>(Raw.RawActionIndices[0]), 4);
+	TestEqual(TEXT("Repeat run still follows the UE action, as the legacy observation expects"),
+		static_cast<int32>(Raw.RepeatRun), 1);
+	Raw.AddDecision(EPCSPActionType::EatQuick, 2.f);
+	TestEqual(TEXT("A decision without a model records no raw index"),
+		Raw.LatestRawActionIndex(), static_cast<int32>(INDEX_NONE));
+	TestEqual(TEXT("Out-of-range index is not stored"),
+		static_cast<int32>(FPCSPMassHistoryFragment::PackRawActionIndex(1000)),
+		static_cast<int32>(INDEX_NONE));
+	for (int32 Index = 0; Index < FPCSPMassHistoryFragment::Capacity + 3; ++Index)
+	{
+		Raw.AddDecision(UPCSPPolicySubsystem::ActionFromModelIndex(Index), 3.f + Index, Index);
+	}
+	for (int32 Offset = 0; Offset < FPCSPMassHistoryFragment::Capacity; ++Offset)
+	{
+		const int32 Slot = (Raw.WriteIndex + Offset) % FPCSPMassHistoryFragment::Capacity;
+		TestEqual(TEXT("Ring keeps raw index and action aligned after wrapping"),
+			Raw.Actions[Slot],
+			UPCSPPolicySubsystem::ActionFromModelIndex(Raw.RawActionIndices[Slot]));
+	}
 	return true;
 }
 

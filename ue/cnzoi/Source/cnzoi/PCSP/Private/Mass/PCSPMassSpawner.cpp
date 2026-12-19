@@ -655,6 +655,7 @@ bool APCSPMassSpawner::GetAgentSnapshot(const int32 StableIndex,
 	OutSnapshot.PersonaId = Persona.PersonaId;
 	FMemory::Memcpy(OutSnapshot.Needs, Needs.Values, sizeof(Needs.Values));
 	OutSnapshot.Action = Intent.Action;
+	OutSnapshot.RawActionIndex = Intent.RawActionIndex;
 	OutSnapshot.Category = Intent.Category;
 	OutSnapshot.Location = Transform.GetLocation();
 	OutSnapshot.Rotation = Transform.Rotator();
@@ -670,6 +671,7 @@ bool APCSPMassSpawner::GetAgentSnapshot(const int32 StableIndex,
 		const int32 Index = (History.WriteIndex + FPCSPMassHistoryFragment::Capacity
 			- History.Count + Offset) % FPCSPMassHistoryFragment::Capacity;
 		OutSnapshot.RecentActions.Add(History.Actions[Index]);
+		OutSnapshot.RecentRawActionIndices.Add(History.RawActionIndices[Index]);
 		OutSnapshot.RecentActionTimes.Add(History.Times[Index]);
 	}
 	return true;

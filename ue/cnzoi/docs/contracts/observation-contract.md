@@ -1,8 +1,9 @@
 # Observation contract tests (UE side)
 
-Status: 2026-12-19. **Written, not compiled, not run.** UE 5.8 was not installed
-on the machine that made this change. Build `cnzoiEditor Win64 Development` and
-run the three tests below before relying on any of it.
+Status: 2026-12-20. **Built and run on UE 5.9.0 (CL 61469031).** All four tests
+pass, and the UE dump equals the Python transcription exactly (max abs
+difference 0 over 76 rows). Not yet verified: that extracting the legacy
+encoders left the runtime vectors unchanged, which needs a replayed session.
 
 Specification, scenes and current numbers:
 [`research/docs/integration/observation-contract.md`](../../../../research/docs/integration/observation-contract.md).
@@ -14,6 +15,7 @@ Specification, scenes and current numbers:
 | `Source/cnzoi/PCSP/Public/Inference/PCSPObservationContract.h` | Three pure encoders over plain structs |
 | `Source/cnzoi/PCSP/Private/Inference/PCSPObservationContract.cpp` | Implementation and fixture loader |
 | `Source/cnzoi/Tests/PCSPObservationContractTests.cpp` | Automation tests and scene adapters |
+| `Source/cnzoi/Tests/PCSPNNELogitsTests.cpp` | UE NNE logits against the stored ONNX logits |
 
 | Encoder | What it is |
 | --- | --- |
@@ -23,13 +25,13 @@ Specification, scenes and current numbers:
 
 Moving the two legacy layouts into pure functions is meant to be
 behaviour-preserving: the processor and component still gather the same world
-state and the arithmetic was copied expression for expression. That claim is
-unverified until the project builds and an existing session is replayed.
+state and the arithmetic was copied expression for expression. The project now
+builds, but that claim stays unverified until an existing session is replayed.
 
 ## Run
 
 ```powershell
-& "C:\Program Files\Epic Games\UE_5.8\Engine\Binaries\Win64\UnrealEditor-Cmd.exe" "$PWD\cnzoi.uproject" -nullrhi -unattended -nosplash -ExecCmds="Automation RunTests PCSP.ObservationContract; Quit" -log
+& "E:\UE\UE_5.9\Engine\Binaries\Win64\UnrealEditor-Cmd.exe" "$PWD\cnzoi.uproject" -nullrhi -unattended -nosplash -ExecCmds="Automation RunTests PCSP.ObservationContract; Quit" -log
 ```
 
 | Test | Passes when |
@@ -37,6 +39,12 @@ unverified until the project builds and an existing session is replayed.
 | `PCSP.ObservationContract.ReferenceMatchesPython` | For all 76 rows: slots 11–21 equal the Python vector exactly, other slots within 1e-6, every value finite |
 | `PCSP.ObservationContract.RejectsOutOfContractInput` | Agent index, hour, off-grid cell, raw action, counters and NaN/Inf/out-of-range needs are refused with an empty output; the expected-vector file is refused as an input |
 | `PCSP.ObservationContract.LegacyPathsDifferenceIsRecorded` | Both legacy encoders are run on every row, the three vectors are written to `Saved/PCSP/ObsContract/ue_observations.json`, and the known differences are still present |
+
+| `PCSP.ObservationContract.NNELogitsMatchOnnx` | The 76 Python vectors give the stored `logits_onnx` within 1e-3 and the same top-1 through the sync path, `pcsp.PolicyMode 2`, and a 76-row batch in both orders. Writes `Saved/PCSP/ObsContract/logits_ue_nne_vs_onnx.csv`. Measured 2026-12-20: max abs error 0 |
+
+The fourth test reads the expected file as input on purpose: it checks the model
+runtime, not an encoder. It creates a transient Game world to reach the policy
+subsystem and restores `pcsp.PolicyMode` afterwards.
 
 The third test pins today's differences on purpose. When a change closes one,
 update the matching expectation in the test and the tables in the research
@@ -82,9 +90,12 @@ create a switch with nothing behind it.
 
 Next, in order:
 
-1. Build, run the three tests, confirm the transcription against the dump.
-2. Keep the raw model index next to the UE action in the Mass intent/history and
-   in `FPCSPAsyncInferenceBatchResult`, so slots 20–21 and 24–32 can use it.
+1. Done 2026-12-20: built, three tests pass, transcription equals the dump.
+2. Done 2026-12-20: the raw model index is kept next to the UE action in
+   `FPCSPMassIntentFragment`, `FPCSPMassHistoryFragment` and the HUD snapshot
+   (`FPCSPAsyncInferenceResult::PolicyActionIndex` already carried it). It is
+   stored only; no encoder reads it, so slots 20–21 and 24–32 are unchanged.
+   Covered by `PCSP.Mass.HudHistoryRing`.
 3. Decide the city mapping and add it as a versioned observation mode behind a
    console variable that defaults to legacy.
 4. Replay one recorded city state through legacy and candidate modes and compare

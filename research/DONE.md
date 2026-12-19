@@ -4,6 +4,22 @@ This file holds completed work details, decisions, result paths, and experiment 
 
 ---
 
+## 2026-12-20 - Observation contract confirmed in UE 5.9
+
+- The UE project now builds on UE 5.9.0 and `PCSP.ObservationContract` passes
+  3/3. `scripts/compare_obs_contract_ue.py --transcription --dump` reports a
+  max abs difference of 0 between the Python transcription and the UE dump, and
+  0 between the UE reference encoder and `_make_obs`.
+- Results: `results/obs_contract/obs_slot_error_ue_dump.csv`,
+  `logits_change_ue_dump.csv`, `ue_comparison_ue_dump.json`. Numbers equal the
+  transcription tables (Actor 23/33 slots, Mass 19/33; top-1 changed 40.8% / 39.5%).
+- UE NNE logits equal the stored Python onnxruntime logits exactly (max abs
+  error 0, 76 rows) through the sync path, the zero-persona mode and a dynamic
+  76-row batch in both orders: `results/obs_contract/logits_ue_nne_vs_onnx.csv`.
+- The Mass runtime now stores the raw 0..19 model index beside the folded UE
+  action. Observation schema, action ontology, export format and checkpoints
+  are unchanged; no retraining is required.
+
 ## 2026-09-06 - Matched UE Actor/Mass PCSP frame-cost matrix
 
 - Added `results/ue_sessions/actor_pcsp_portfolio_20260906/` and
