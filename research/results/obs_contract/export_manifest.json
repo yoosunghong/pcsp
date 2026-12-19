@@ -1,0 +1,40 @@
+{
+ "observation_version": "v3_base_33",
+ "model": "full",
+ "ue_active_ablation": "full",
+ "paths": {
+  "checkpoint": "research/results/pcsp_v3/full/policy.pt",
+  "raw_embeddings": "research/results/embeddings/persona_embeddings_300.npy",
+  "research_onnx": "research/results/export_ue5/pcsp_actor_full.onnx",
+  "research_persona_table": "research/results/export_ue5/persona_embeddings_full.json",
+  "ue_onnx": "ue/cnzoi/Content/PCSP/Models/pcsp_actor.onnx",
+  "ue_persona_table": "ue/cnzoi/Content/PCSP/Data/persona_embeddings.json"
+ },
+ "sha256": {
+  "checkpoint": "b6a5e60063b72e82fd48ba3032725ff8da51c43e5212beb368404842c4914a26",
+  "raw_embeddings": "0656f89834b1d21ef8dd52a5bc266a7bb314b8c694c48b0a56eb8fd9d036736b",
+  "research_onnx": "030b21cdefd21e0f33af43cd5bafb38c5198ee53da8047a9c5d52be547ce2862",
+  "research_persona_table": "c9cb1f7fb7369455b36d8f2ba5bf1c44d283ce7cdb1d2d0d42822cbd884a379d",
+  "ue_onnx": "030b21cdefd21e0f33af43cd5bafb38c5198ee53da8047a9c5d52be547ce2862",
+  "ue_persona_table": "c9cb1f7fb7369455b36d8f2ba5bf1c44d283ce7cdb1d2d0d42822cbd884a379d"
+ },
+ "ue_matches_research": {
+  "onnx": true,
+  "persona_table": true
+ },
+ "persona_table": {
+  "rows": 300,
+  "dim": 64,
+  "id_to_row": "row = persona_id - 1 (ID 1 -> row 0, ID 300 -> row 299)",
+  "row_norm_min": 0.9999998807907104,
+  "row_norm_max": 1.0000001192092896,
+  "lineage_max_abs_error": 1.695007085800171e-07,
+  "lineage_error_id_1": 4.470348358154297e-08,
+  "lineage_error_id_300": 7.404014468193054e-08,
+  "distinct_rows": 300
+ },
+ "tolerances": {
+  "continuous_input_max_abs_error": 1e-06,
+  "logits_max_abs_error": 0.001
+ }
+}

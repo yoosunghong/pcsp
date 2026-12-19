@@ -3,6 +3,7 @@
 #include "PCSPMassFragments.h"
 #include "PCSPMassRuntime.h"
 #include "PCSPPolicySubsystem.h"
+#include "PCSPObservationContract.h"
 #include "PCSPAffordanceSubsystem.h"
 #include "PCSPAffordanceZone.h"
 #include "PCSPTrajectoryLogComponent.h"
@@ -206,47 +207,24 @@ namespace
 		TMap<FIntPoint, int32> CountsByCell;
 	};
 
+	/** Gathers fragment state for the shared legacy encoder (PCSPObservationContract). */
 	void BuildMassObservation(const FVector& Location, float Now,
 		const FPCSPMassNeedsFragment& Needs, const FPCSPMassIntentFragment& Intent,
 		const FPCSPMassHistoryFragment& History, int32 NearbyCount, int32 Population,
 		const FPCSPMassDistrictFrame& Frame, TArray<float>& OutObservation)
 	{
-		OutObservation.Init(0.f, 33);
-		const FVector2D UnitPosition = Frame.ToUnit(Location);
-		OutObservation[0] = UnitPosition.X;
-		OutObservation[1] = UnitPosition.Y;
-		OutObservation[2] = FMath::Fmod(Now, 600.f) / 600.f;
-		for (int32 Index = 0; Index < 8; ++Index) { OutObservation[3 + Index] = Needs.Values[Index]; }
-
-		const int32 CategoryIndex = static_cast<int32>(Intent.Category);
-		if (CategoryIndex >= 0 && CategoryIndex <= 6) { OutObservation[11 + CategoryIndex] = 1.f; }
-		else if (CategoryIndex >= 7 && CategoryIndex <= 10) { OutObservation[18] = 1.f; }
-
-		// [19:22] social context, per `mini_inzoi_v3.py:96-104`: the nearby share of
-		// the population, then two binary flags about the agent's OWN last action.
-		// This slot used to carry `Population/1024` (a constant 1.0 at the default
-		// crowd size) and a hardcoded 0.5, so it was both non-local and outside the
-		// training support. Normalising the local count by the live population
-		// reproduces the training ratio at any crowd size; v3 tops out at 3 of 4
-		// neighbours, so clamp there rather than let a dense plaza exceed it.
-		OutObservation[19] = Population > 0
-			? FMath::Clamp(static_cast<float>(NearbyCount) / Population, 0.f, 0.75f)
-			: 0.f;
-		// v3 indices 6, 7 and 14 — socialize_initiate, socialize_respond,
-		// rest_with_others. Intent still holds the previous decision here, because
-		// the observation is always built before CompleteDecision overwrites it.
-		OutObservation[20] = (Intent.Action == EPCSPActionType::SocializeInitiate
-			|| Intent.Action == EPCSPActionType::SocializeRespond
-			|| Intent.Action == EPCSPActionType::RestWithOthers) ? 1.f : 0.f;
-		OutObservation[21] = Intent.Action == EPCSPActionType::SocializeRespond ? 1.f : 0.f;
-
-		// [22:24] routine — repeat_count / MAX_REPEAT and novelty_steps /
-		// MAX_NOVEL_STEPS. Both reset together in v3, so one run length drives both.
-		// The previous sin/cos pair fed the model negative values, which the
-		// training distribution never contains.
-		OutObservation[22] = FMath::Min<float>(History.RepeatRun, 6.f) / 6.f;
-		OutObservation[23] = FMath::Min<float>(History.RepeatRun,
-			FPCSPMassHistoryFragment::MaxRepeatRun) / FPCSPMassHistoryFragment::MaxRepeatRun;
+		PCSPObservationContract::FLegacyMassInputs Inputs;
+		Inputs.UnitPosition = Frame.ToUnit(Location);
+		Inputs.Now = Now;
+		for (int32 Index = 0; Index < 8; ++Index) { Inputs.Needs[Index] = Needs.Values[Index]; }
+		// Intent still holds the previous decision here, because the observation is
+		// always built before CompleteDecision overwrites it.
+		Inputs.IntentAction = Intent.Action;
+		Inputs.IntentCategory = Intent.Category;
+		Inputs.RepeatRun = History.RepeatRun;
+		Inputs.NearbyCount = NearbyCount;
+		Inputs.Population = Population;
+		PCSPObservationContract::BuildLegacyMassObservation(Inputs, OutObservation);
 	}
 
 	int32 NeedIndexForCategory(EPCSPAffordanceCategory Category)

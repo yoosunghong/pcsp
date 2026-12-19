@@ -17,6 +17,27 @@
 
 ## Active Direction
 
+- [ ] **Improvement plan P0-B: observation and model contract (started 2026-12-19).**
+      Spec and results: `docs/integration/observation-contract.md`.
+      - [x] Reference-scene generator using the real `_make_obs`
+            (`scripts/build_obs_contract_fixture.py`, fixture under
+            `data/obs_contract/`), failure-input tests, export manifest with
+            hashes and checkpoint lineage.
+      - [x] PyTorch -> ONNX 20-logit comparison on 76 rows (max abs error 4.8e-6).
+      - [x] UE reference encoder, extraction of the two legacy encoders, and
+            automation tests written. **Not built or run: no UE 5.8 on the
+            authoring machine.**
+      - [ ] Build UE, run `PCSP.ObservationContract`, confirm the Python
+            transcription against the UE dump.
+      - [ ] UE NNE individual and batch logits against the stored ONNX logits.
+      - [ ] City mapping as a new versioned observation mode (zone/object table,
+            neighbour choice, raw-action retention).
+      Contract status: observation schema, action ontology, export format and
+      checkpoints are **unchanged**; no retraining is required by this step.
+      The runtime still sends the legacy vectors. Results from before and after
+      this step are comparable. A city observation mode that changes slot
+      meaning will need a new observation version and a retraining decision.
+
 - [x] Separate UE portfolio evaluation into persona effects, whole execution
       stacks, and inference scheduling / fixed-input replay (2026-09-05).
       `ue/cnzoi/docs/portfolio/evaluation-axes.md` specifies the new UE protocol.

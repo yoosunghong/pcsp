@@ -2,6 +2,32 @@
 
 Use this file to record completed UE5 work, important implementation decisions, generated artifact paths, failed attempts, and follow-up requirements.
 
+## 2026-12-19 - Observation contract code and tests (unbuilt)
+
+- Added `PCSP/Public/Inference/PCSPObservationContract.h` and its `.cpp`:
+  `BuildReferenceObservation` mirrors `MiniInzoiV3Env._make_obs` for a 4-agent
+  scene; `BuildLegacyMassObservation` and `BuildLegacyActorObservation` hold
+  the layouts previously inlined in `PCSPMassSimulationProcessor.cpp` and
+  `PCSPObservationComponent.cpp`, which now call them.
+- Added `Tests/PCSPObservationContractTests.cpp` with three tests under
+  `PCSP.ObservationContract`. The legacy-difference test writes
+  `Saved/PCSP/ObsContract/ue_observations.json` for
+  `research/scripts/compare_obs_contract_ue.py`.
+- **Not compiled and not run.** `C:\Program Files\Epic Games\UE_5.8` on the
+  authoring machine was an empty folder; only UE 5.6 was installed, and the
+  project targets 5.8. The refactor is intended to be behaviour-preserving but
+  that is unverified.
+- Interim evidence from a Python transcription of the two legacy encoders on 76
+  rows: Actor differs from the contract in 23/33 slots, Mass in 19/33; top-1
+  action changes in 40.8% and 39.5% of rows. This is not a UE measurement.
+- No runtime mode switch was added; both paths still send the legacy vector.
+  Reasons and next steps are in `docs/contracts/observation-contract.md`.
+- Public evidence: README no longer links to untracked `PORTFOLIO.md` or
+  `docs/portfolio/`. `docs/validation/measurement-provenance.md` lists the
+  2026-09-02 all-Mass, 2026-09-06 matched-scaling and 2026-09-06 live-HUD runs
+  as three separate experiments, quoted from this log because the raw sessions
+  are ignored by Git and absent locally.
+
 ## 2026-09-06 - Runtime inspection, live comparison, and validation pages
 
 - Added five editable portfolio pages and fixed 1600×1000 renders:

@@ -1,9 +1,12 @@
 # PCSP — Persona-Conditioned Shared Policies for Scalable NPCs
 
-> **[한국어 기술 포트폴리오 — NPC 1,024명, 정책은 하나](PORTFOLIO.md)**
-> 최신 All-Mass 측정(0 Actor NPC + 1,024 Mass, 평균 28.42 ms), 공유 강화학습,
-> 엔진 통합, 병목 분석과 최적화 의사결정을 정리했습니다. 아래의 혼합 계층
-> 설명·수치는 이전 구현 이력이며, 현재 결과와 적용 범위는 포트폴리오를 참조하세요.
+> **[한국어 프로젝트 페이지 — NPC 1,024명, 정책은 하나](https://yoosung.dev/ko/projects/pcsp/)**
+> 최신 All-Mass 측정(0 Actor NPC + 1,024 Mass, 정적 HISM, 800×450, 3시드, 평균 28.42 ms),
+> 공유 강화학습, 엔진 통합, 병목 분석과 최적화 의사결정을 정리했습니다. 아래의 혼합 계층
+> 설명·수치는 이전 구현 이력입니다. 측정별 조건과 한계는
+> [UE 측정 출처](ue/cnzoi/docs/validation/measurement-provenance.md)에, Python과 UE가
+> 같은 상황을 같은 33개 값으로 읽는지에 대한 점검은
+> [관측 계약](research/docs/integration/observation-contract.md)에 있습니다.
 
 PCSP gives many life-simulation NPCs distinct, designer-authored personalities
 without maintaining one policy or Behavior Tree per character. A natural-language
@@ -62,8 +65,6 @@ frame time remains above the 16.67-ms 60-FPS budget.
 
 ## Visual evidence
 
-![Persona conditioning ablation](ue/cnzoi/docs/portfolio/assets/persona-ablation-evidence.png)
-
 ![Persona projection audit](research/results/persona_projection_audit/projection_audit.png)
 
 ![Independent behavior evaluation](research/results/independent_behavior_v3_large/independent_behavior_eval.png)
@@ -72,15 +73,13 @@ frame time remains above the 16.67-ms 60-FPS budget.
 
 ![OOD persona leakage audit](research/results/ood_leakage_audit/ood_leakage_audit.png)
 
-![Actor and Behavior Tree scaling ceiling](ue/cnzoi/docs/portfolio/assets/actor-scaling-evidence.png)
-
-![Mass hybrid runtime proof](ue/cnzoi/docs/portfolio/assets/mass-hybrid-runtime-proof.png)
-
 ![Full PCSP UE simulation-tier behavior audit](research/results/ue_sessions/tier_behavior_full_multiseed_20260901/full_pcsp_ue_tier_multiseed.png)
 
-The figures are generated directly from checked-in experiment JSON. Their data
-sources, caveats, and reproduction command are documented in the
-[visual evidence case study](ue/cnzoi/docs/portfolio/visual-evidence.md).
+The figures are generated directly from checked-in experiment JSON. Three
+earlier UE figures (persona ablation, Actor scaling ceiling, Mass hybrid proof)
+lived under an untracked portfolio folder and are no longer embedded here; the
+conditions behind the UE numbers are listed in
+[UE measurement provenance](ue/cnzoi/docs/validation/measurement-provenance.md).
 The representation-level probe and its limitations are documented in the
 [persona projection audit](research/docs/evaluations/persona-projection-audit.md).
 The deliberately model-independent countercheck is documented in the
@@ -111,9 +110,10 @@ The current UE implementation adds:
 - separate path-scheduler and Mass telemetry consumed by the scaling analyzer.
 
 The next production-grade movement step is ZoneGraph/MassCrowd navigation with
-shared hierarchical route caching and density-aware admission. See
-[the 1,024-NPC engineering note](ue/cnzoi/docs/portfolio/mass-1024-scaling.md)
-for the failure analysis, implementation, runbook, and acceptance criteria.
+shared hierarchical route caching and density-aware admission. The failure
+analysis and implementation history are in [`ue/cnzoi/DONE.md`](ue/cnzoi/DONE.md);
+the public write-up is on the
+[project page](https://yoosung.dev/ko/projects/pcsp/).
 
 ## Repository layout
 
@@ -124,8 +124,8 @@ for the failure analysis, implementation, runbook, and acceptance criteria.
 - [`research/paper/cog2026_main/`](research/paper/cog2026_main/) — active COG
   2026 Main Track manuscript source.
 - [`research/docs/`](research/docs/) — split environment contracts and reproducible research/UE-bridge reports.
-- [`ue/cnzoi/docs/portfolio/`](ue/cnzoi/docs/portfolio/) — engineering case
-  studies, diagrams, observability notes, and capture guidance.
+- [`ue/cnzoi/docs/`](ue/cnzoi/docs/index.md) — UE contracts, validation notes,
+  and editor guides.
 
 ## Quick start: research
 
@@ -185,10 +185,19 @@ reproducible static visual evidence pack. Full-PCSP Actor/Mass persona-signal
 preservation is also validated over three visible 300-second spawn seeds, and
 the fixed-threshold OOD near-neighbor exclusion sensitivity is complete.
 
+Open as of 2026-12-19: the research-to-UE contract above covers the model file
+and the action mapping, not the meaning of the 33 observation values. On 19
+four-agent reference scenes the current Actor and Mass encoders differ from the
+training observation in 23 and 19 of 33 slots, and the top-1 action changes in
+about 40% of rows with the persona held fixed (Python transcription of the UE
+encoders; the UE test is written but not yet built). See the
+[observation contract](research/docs/integration/observation-contract.md).
+The three-seed Actor/Mass result compares the two tiers with each other; it does
+not show that persona-conditioned behaviour survives at 1,024 NPCs.
+
 Still required for the final presentation: Unreal Insights profiler captures,
 screenshots, and the demo video. The video capture is intentionally left to the
-project author; no additional code or research evaluation blocks the current
-portfolio narrative.
+project author.
 
 ## License
 
