@@ -11,6 +11,7 @@ Project docs for the UE5 side of PCSP. See `PLAN.md` for the active task roadmap
 | [contracts/observation-contract.md](contracts/observation-contract.md) | 33-slot observation contract tests, scene adapters, mode-switch status |
 | [validation/scale-targets.md](validation/scale-targets.md) | Debug/Main/Stress empirical scale targets |
 | [validation/measurement-provenance.md](validation/measurement-provenance.md) | Conditions and limits of the three quoted UE measurements |
+| [guides/next-steps.ko.md](guides/next-steps.ko.md) | Handoff (Korean): state after the UE 5.9 migration, remaining P0 work, prerequisites, commands |
 | [guides/phase1-editor-setup.md](guides/phase1-editor-setup.md) | Phase 1 editor bootstrap |
 | [guides/portfolio-editor-setup.md](guides/portfolio-editor-setup.md) | Portfolio map and capture configuration |
 | [guides/demo-hud-widgets.md](guides/demo-hud-widgets.md) | UMG HUD and zone-overlay authoring |

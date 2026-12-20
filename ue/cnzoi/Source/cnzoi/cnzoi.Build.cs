@@ -53,20 +53,7 @@ public class cnzoi : ModuleRules
 			Path.Combine(ModuleDirectory, "PCSP/Public/BT"),
 			Path.Combine(ModuleDirectory, "PCSP/Public/Inference"),
 			Path.Combine(ModuleDirectory, "PCSP/Public/Mass"),
-			Path.Combine(ModuleDirectory, "PCSP/Public/UI"),
-			"cnzoi/Variant_Platforming",
-			"cnzoi/Variant_Platforming/Animation",
-			"cnzoi/Variant_Combat",
-			"cnzoi/Variant_Combat/AI",
-			"cnzoi/Variant_Combat/Animation",
-			"cnzoi/Variant_Combat/Gameplay",
-			"cnzoi/Variant_Combat/Interfaces",
-			"cnzoi/Variant_Combat/UI",
-			"cnzoi/Variant_SideScrolling",
-			"cnzoi/Variant_SideScrolling/AI",
-			"cnzoi/Variant_SideScrolling/Gameplay",
-			"cnzoi/Variant_SideScrolling/Interfaces",
-			"cnzoi/Variant_SideScrolling/UI"
+			Path.Combine(ModuleDirectory, "PCSP/Public/UI")
 		});
 
 		PrivateIncludePaths.AddRange(new string[] {

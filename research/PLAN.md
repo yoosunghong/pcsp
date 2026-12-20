@@ -25,18 +25,43 @@
             hashes and checkpoint lineage.
       - [x] PyTorch -> ONNX 20-logit comparison on 76 rows (max abs error 4.8e-6).
       - [x] UE reference encoder, extraction of the two legacy encoders, and
-            automation tests written. **Not built or run: no UE 5.8 on the
-            authoring machine.**
-      - [ ] Build UE, run `PCSP.ObservationContract`, confirm the Python
-            transcription against the UE dump.
-      - [ ] UE NNE individual and batch logits against the stored ONNX logits.
-      - [ ] City mapping as a new versioned observation mode (zone/object table,
-            neighbour choice, raw-action retention).
-      Contract status: observation schema, action ontology, export format and
-      checkpoints are **unchanged**; no retraining is required by this step.
-      The runtime still sends the legacy vectors. Results from before and after
-      this step are comparable. A city observation mode that changes slot
-      meaning will need a new observation version and a retraining decision.
+            automation tests written.
+      - [x] Build UE (5.9.0), run `PCSP.ObservationContract`, confirm the Python
+            transcription against the UE dump (2026-12-20: 3/3 pass, max abs
+            difference 0; `results/obs_contract/*_ue_dump.*`).
+      - [x] Raw model index retained beside the UE action in Mass
+            intent/history (stored only; observation unchanged).
+      - [x] UE NNE individual and batch logits against the stored ONNX logits
+            (2026-12-20: max abs error 0 on 76 rows, sync / zero-persona /
+            batch / reversed batch; `results/obs_contract/logits_ue_nne_vs_onnx.csv`).
+      - [x] Legacy encoder extraction is bit-identical to the pre-refactor
+            arithmetic (2026-12-20: UE test `LegacyEncodersMatchPreRefactor`,
+            0 differences; stands in for the session replay).
+      - [x] UE trajectory logs record the observation the policy was given
+            (`obs`, `obs_mode`, Mass `obs_t`; 2026-12-20). Additive log fields:
+            `analyze_ue_session.py` and `evaluate_ue_behavior_tiers.py` read the
+            new logs unchanged. `scripts/check_ue_logged_observations.py`
+            verifies a session; result in
+            `results/obs_contract/logged_obs_check_ue.json`.
+      - [x] City mapping as a versioned candidate mode `v3_city_1`
+            (2026-12-20, UE `pcsp.ObservationMode 1`, default 0 = legacy).
+            Self plus the three nearest agents written with v3 slot meanings,
+            every slot quantised to a value v3 training can produce; on the 76
+            fixture rows it equals the v3 reference bit for bit.
+            `scripts/compare_ue_observation_modes.py` compares both encodings
+            of the same UE states
+            (`results/obs_contract/obs_mode_comparison_*.json`): all 622
+            `v3_city_1` rows on the v3 support, all legacy rows off it, top-1
+            changed in 28-56% of rows. Slot 19 is constant (0.75) in the city.
+      - [ ] Decide whether `v3_city_1` is adopted: needs a rendered behaviour
+            run per mode, and a decision on retraining with city-like scenes
+            (crowd size, many zones), since only the marginal support matches.
+      Contract status: v3 observation schema, action ontology, export format and
+      checkpoints are **unchanged**; no retraining was done. The default runtime
+      still sends the legacy vectors, so results from before and after this
+      step are comparable. A session run with `pcsp.ObservationMode 1` carries
+      `"obs_mode":"v3_city_1"` in its rows and must not be pooled with legacy
+      sessions.
 
 - [x] Separate UE portfolio evaluation into persona effects, whole execution
       stacks, and inference scheduling / fixed-input replay (2026-09-05).

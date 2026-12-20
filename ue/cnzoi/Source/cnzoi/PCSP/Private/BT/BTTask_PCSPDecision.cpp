@@ -10,6 +10,7 @@
 #include "PCSPObservationComponent.h"
 #include "PCSPPolicySubsystem.h"
 #include "PCSPTrajectoryLogComponent.h"
+#include "PCSPObservationContract.h"
 #include "BehaviorTree/BlackboardData.h"
 
 UBTTask_PCSPDecision::UBTTask_PCSPDecision()
@@ -102,8 +103,9 @@ EBTNodeResult::Type UBTTask_PCSPDecision::ExecuteTask(UBehaviorTreeComponent& Ow
 	// Quantising to milliseconds keeps two agents deciding on the same frame apart.
 	const int32 DecisionSeed = static_cast<int32>(HashCombineFast(
 		GetTypeHash(PersonaId), GetTypeHash(FMath::RoundToInt(Now * 1000.f))));
+	int32 PolicyActionIndex = INDEX_NONE;
 	const EPCSPActionType Action = Policy->RunInferenceWithLogits(
-		Obs, PersonaId, Logits, InferenceMicros, DecisionSeed);
+		Obs, PersonaId, Logits, InferenceMicros, DecisionSeed, &PolicyActionIndex);
 	if (Action == EPCSPActionType::None)
 	{
 		UE_LOG(LogTemp, Error, TEXT("BTTask_PCSPDecision: ONNX inference failed"));
@@ -124,7 +126,13 @@ EBTNodeResult::Type UBTTask_PCSPDecision::ExecuteTask(UBehaviorTreeComponent& Ow
 
 	if (Agent->TrajectoryLog)
 	{
-		Agent->TrajectoryLog->RecordDecisionWithLogits(Action, UrgencyScore, Logits, InferenceMicros);
+		Agent->TrajectoryLog->RecordDecisionWithLogits(Action, UrgencyScore, Logits, InferenceMicros,
+			Obs, Agent->Observation->GetLastObsMode(),
+			Agent->Observation->GetLastAlternateObservation(),
+			Agent->Observation->GetLastAlternateObsMode());
 	}
+	// After logging: Obs is the component's buffer, and the raw index belongs to
+	// the next observation, not the one just recorded.
+	Agent->Observation->NotePolicyDecision(PolicyActionIndex);
 	return EBTNodeResult::Succeeded;
 }

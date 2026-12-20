@@ -2,6 +2,189 @@
 
 Use this file to record completed UE5 work, important implementation decisions, generated artifact paths, failed attempts, and follow-up requirements.
 
+## 2026-12-20 - Candidate city observation mode `v3_city_1`
+
+- `pcsp.ObservationMode` (default 0 = legacy). 1 sends the candidate vector
+  `v3_city_1` on both paths. Encoder: `PCSPObservationContract::BuildCityObservation`.
+  The default runtime observation is unchanged (the legacy bit-comparison test
+  still passes).
+- The improvement-plan source with the intended design is not in the repo, so
+  the four open decisions were made here and are recorded as a candidate, not a
+  final contract:
+  - Scene: self plus the three nearest agents, written in stable order (Mass:
+    stable index; Actor: actor name), as v3 orders its four agents by index.
+    Missing neighbours are written as an agent at cell (0,0) with action 0.
+  - Zones to v3 objects: Rest=bed, Eat=kitchen, Exercise=gym, Study=library,
+    Work=desk, Leisure=sofa, Hygiene=bathroom, Observe=park. Social, Shop and
+    Idle zones have no v3 object and are ignored. Slots 11-18 are the one-hot
+    of the Manhattan-nearest mapped zone (v3 semantics), not the current zone.
+  - Quantisation: position to the 6x6 grid of the district frame (zone bounding
+    box), time to hour 0..23 of the 600 s day, counters to their v3 caps.
+  - Slots 20-21 and 24-32 read the raw model index kept since the earlier step.
+    No model index (first decision, needs fallback, BTOnly) is written as v3's
+    initial action 0. Mass keeps a raw repeat counter
+    (`FPCSPMassHistoryFragment::RawRepeatRun`); the Actor component keeps its own.
+  - Async inference: unchanged. The vector is built at request time and its age
+    is visible as `t - obs_t`.
+- Tests (`PCSP.*` 17/17): `CityModeMatchesReferenceOnV3Scenes` (the 76 fixture
+  rows through the city encoder equal the v3 reference bit for bit) and
+  `CityModeStaysOnV3Support` (200,000 random city states incl. NaN/Inf and
+  out-of-range inputs all stay on the v3 support; quantisers, zone table,
+  frame, padding, raw repeat counter, mode variable).
+- `pcsp.TrajectoryLogObservations 2` writes the same state through the encoder
+  that was not selected (`"obs_alt_mode"`, `"obs_alt"`).
+  `tools/run_evaluation.py --cvar NAME=VALUE` sets console variables.
+- Six headless functional sessions (`-nullrhi`, 20 s, seed 17, city map), all
+  with both encodings logged. `check_ue_logged_observations.py`: ok, 0 of 385
+  city-mode rows off the v3 support, Actor logits replay within 5.0e-5
+  (`research/results/obs_contract/logged_obs_check_ue_city_mode.json`).
+  `compare_ue_observation_modes.py`
+  (`research/results/obs_contract/obs_mode_comparison_{legacy,city}_run.json`):
+
+  | Run driven by | Tier | Rows | Legacy rows off v3 support | City rows off | Top-1 changed | Mean abs logit delta |
+  | --- | --- | ---: | ---: | ---: | ---: | ---: |
+  | legacy | Mass 64 | 79 | 79 | 0 | 38 (48%) | 1.06 |
+  | legacy | Actor 64 | 158 | 158 | 0 | 58 (37%) | 1.43 |
+  | v3_city_1 | Mass 64 + 1,024 sync/async | 206 | 206 | 0 | 115 (56%) | 1.14 |
+  | v3_city_1 | Actor 64 | 179 | 179 | 0 | 51 (28%) | 1.36 |
+
+  "Top-1 changed" is the same state and persona through both encodings.
+- What the comparison shows about the candidate, beyond being on-support:
+  - Slot 19 is 0.75 in every one of the 622 city-encoded rows: the three
+    nearest agents are always within one 6x6 cell (under 100 m). The slot
+    carries no information in this encoding.
+  - Slot 2 is hour 0 in over 90% of rows only because the runs are 20 s long.
+  - The legacy argmax includes raw move actions (16-19) in 7-16 rows per group;
+    the city encoding gives them in 0-1 rows.
+- Not shown: behaviour. These are logit comparisons on recorded states plus
+  20 s headless runs that completed. No rendered run, no zone-usage or need
+  outcome comparison, no retraining. The slot values are ones v3 can produce,
+  but v3 never saw a crowd or more than eight objects, so the joint
+  distribution still differs. The candidate is not adopted.
+- Cost: in mode 1 each Mass decision scans the whole population for its three
+  neighbours (linear). Not measured.
+
+## 2026-12-20 - Trajectory logs record the policy observation
+
+- Decision rows now carry the vector the policy was given. Actor
+  (`agent_*.jsonl`, every decision): `"obs_mode":"legacy_actor","obs":[33]`.
+  Mass (`mass_trajectories.jsonl`, the `pcsp.MassTrajectorySampleCount` sampled
+  agents): `"obs_t"`, `"obs_mode":"legacy_mass"`, `"obs":[33]`. Values use 9
+  significant digits so a float32 reads back exactly; a non-finite value is
+  written as `null`.
+- `obs_t` is when the vector was built. With async inference the decision is
+  applied on a later frame, so `t - obs_t` is the age of the observation. The
+  processor keeps the sampled agents' vectors in `PendingSampleObservations`
+  until the batch returns.
+- `pcsp.TrajectoryLogObservations` (default 1) turns the fields off. The fields
+  are additive; rows without them are byte-identical to the earlier format
+  (pinned by the test). Formatting 33 floats per Actor decision is extra work
+  on the game thread, so set it to 0 when a run must be comparable with the
+  earlier Actor performance numbers. The cost was not measured.
+- Shared helpers live in `PCSPObservationContract`
+  (`AppendObservationLogFields`, `ShouldLogObservations`, the two mode names).
+  New test `PCSP.ObservationContract.LoggedObservationRoundTrips`. `PCSP.*`
+  15/15 pass.
+- Verified on real sessions, all `-nullrhi` functional smokes from
+  `tools/run_evaluation.py` (20 s, seed 17), checked with
+  `research/scripts/check_ue_logged_observations.py`:
+  - Actor, 64 agents: 148/148 decisions have `obs`. Replaying each logged
+    vector with its persona through `pcsp_actor.onnx` reproduces the logged
+    logits within 5.0e-5 (the 4-decimal rounding of the log), no top-1 change.
+  - Mass sync (execution axis 64, inference axis 1,024): 79/79 and 82/82 rows.
+    Needs, time and position slots match the row's own fields to rounding.
+  - Mass async, 1,024 agents: 79/79 rows have `obs`; 60 were applied on a later
+    frame, oldest 0.214 s. Only the 19 same-frame rows can be cross-checked
+    against needs and position, since the row logs those at apply time.
+  - Summary: `research/results/obs_contract/logged_obs_check_ue.json`.
+- Seen in the Actor session (one 20 s run, 148 decisions, city map
+  `Map_PCSPDistrict_Portfolio_Visual`): position slot 0 is saturated at 0 or 1
+  in all 148 rows and slot 1 in 140, because the city lies far outside the
+  ±3000 uu the legacy Actor encoder assumes; the zone one-hot is all zero in
+  all 148; neighbour slots are negative in up to 80 rows. This is the legacy
+  Actor path as shipped, now measured in a city run rather than on fixtures.
+- Not done: no rendered run, and no run with a failed batch, so the
+  `policy_action_index -1` fallback rows were not produced.
+
+## 2026-12-20 - Blueprint compile check and Windows Shipping package on UE 5.9
+
+- `UnrealEditor-Cmd cnzoi.uproject -run=CompileAllBlueprints -unattended -nullrhi`:
+  660 Blueprints compiled (17 under `/Game/PCSP/Blueprints`, 316 DieselPunk
+  actors, the rest engine/plugin), 0 errors, 0 warnings, 0 failed to load.
+- `Build.bat cnzoi Win64 Shipping`: compiled and linked. First Game-target build
+  under Build Settings V8, where `Source/cnzoi/Tests` is excluded.
+- `RunUAT BuildCookRun -platform=Win64 -clientconfig=Shipping -build -cook -stage
+  -pak -iostore -nocompileeditor`: BUILD SUCCESSFUL. 1,694 packages cooked (7
+  skipped by platform), 0 errors, cook took 3,414 s. Staged IoStore package is
+  2.5 GB under `Saved/StagedBuilds/Windows`; the manifest lists
+  `pcsp_actor.onnx` and the persona JSON files.
+- All 976 unique cook warnings are the same message: DieselPunk assets "saved
+  with empty engine version". Nothing else warned. Resaving that content in 5.9
+  would clear them; not done.
+- Startup check: the staged `cnzoi-Win64-Shipping.exe` ran for 60 s with
+  `-nullrhi -unattended` without exiting and wrote no crash report. Shipping
+  writes no log, so this shows only that startup does not crash; it does not
+  show that the simulation or the policy ran.
+- Still not run on 5.9: 16-agent Simulate PIE smoke, rendered 1,024-Mass run and
+  HUD. Performance numbers remain the 5.8 ones.
+
+## 2026-12-20 - Legacy encoders are bit-identical to the pre-refactor code
+
+- Added `Source/cnzoi/Tests/PCSPLegacyEncoderInvarianceTests.cpp`
+  (`PCSP.ObservationContract.LegacyEncodersMatchPreRefactor`). It keeps the
+  inline encoder arithmetic from `98d26bc^` (Mass processor and Actor
+  observation component) with the original operand types and compares it bit
+  for bit with the extracted `BuildLegacyMassObservation` /
+  `BuildLegacyActorObservation`, filling the input structs the way the callers
+  do now.
+- Result: 0 differing bits in 267,680 Mass cases and 202,362 Actor cases
+  (exhaustive category × action × run length 0..255, presence flags, edge
+  floats including ±Inf and NaN, 200,000 seeded random inputs per path).
+  `PCSP.*` 14/14 pass on UE 5.9, `-nullrhi`.
+- Sensitivity check, run once and reverted: capping the Mass run length at 19
+  and doing the Actor position division in float made the test fail (244,073
+  Mass cases on slot 23; 4,905 Actor cases on slot 0, 1 ULP apart).
+- This replaces the "replay one recorded session" item in `PLAN.md`. Replay was
+  not possible: the trajectory logs hold no observation vectors and no
+  pre-refactor binary exists.
+- Not covered: the world-state gathering that stayed in the callers (zone
+  overlap loop, neighbour sort, `FPCSPMassDistrictFrame::ToUnit`). Those were
+  compared by reading the `98d26bc` diff only.
+
+## 2026-12-20 - UE 5.9 migration, first build of the observation contract
+
+- Moved the project from UE 5.8 to UE 5.9.0 (CL 61469031, `E:\UE\UE_5.9`):
+  `EngineAssociation` 5.9, `BuildSettingsVersion.V8`, `Unreal5_9` include order.
+  `cnzoiEditor Win64 Development` built with no source changes. Tool defaults
+  (`editor_python.py`, `run_evaluation.py`, `export_insights_stats.ps1`) point at
+  the new install.
+- V8 compiles `Tests/` only for Editor targets. `Source/cnzoi/Tests` therefore
+  drops out of Game/Shipping builds; the Editor target is unaffected.
+- Removed 13 include paths for `Variant_*` folders that no longer exist; they
+  were the only build warnings.
+- All 12 `PCSP.*` automation tests pass under `-nullrhi`, including the three
+  `PCSP.ObservationContract` tests that had never been compiled.
+- `compare_obs_contract_ue.py --transcription --dump`: transcription vs UE dump
+  max abs difference 0; reference encoder vs Python 0. Actor 23/33 slots differ,
+  Mass 19/33; top-1 changes 31/76 and 30/76. These are now UE measurements.
+- Raw model index is kept beside the UE action: `FPCSPMassIntentFragment::RawActionIndex`,
+  `FPCSPMassHistoryFragment::RawActionIndices` (+ `LatestRawActionIndex`),
+  `FPCSPMassAgentSnapshot`, and `UPCSPPolicySubsystem::GetLastSelectedActionIndex`
+  for the unsampled sync path. Stored only; the legacy observation and
+  `RepeatRun` are unchanged. `PCSP.Mass.HudHistoryRing` covers it.
+- Added `Tests/PCSPNNELogitsTests.cpp` (`PCSP.ObservationContract.NNELogitsMatchOnnx`).
+  It feeds the 76 Python observation vectors to `NNERuntimeORTCpu` and compares
+  with the logits Python onnxruntime stored in `v3_base_scenes.expected.json`:
+  max abs error 0 for `RunInferenceWithLogits` in a transient Game world, for
+  `pcsp.PolicyMode 2` against the zero-persona logits, and for one `[76, *]`
+  batch in fixture and reverse order; no top-1 change. Per-row output:
+  `Saved/PCSP/ObsContract/logits_ue_nne_vs_onnx.csv`, copied to
+  `research/results/obs_contract/`. 13/13 `PCSP.*` tests pass.
+- Not done: Blueprint compile check, the 16-agent Simulate PIE smoke, cooked or
+  Shipping builds, and any rendered run on 5.9. Content has not been resaved.
+- Still open: replaying a recorded session against the refactor (no session with
+  observation vectors exists locally) and the city observation mode.
+
 ## 2026-12-19 - Observation contract code and tests (unbuilt)
 
 - Added `PCSP/Public/Inference/PCSPObservationContract.h` and its `.cpp`:

@@ -4,6 +4,20 @@
 #include "Misc/FileHelper.h"
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
+#include "HAL/IConsoleManager.h"
+
+static TAutoConsoleVariable<int32> CVarPCSPTrajectoryLogObservations(
+	TEXT("pcsp.TrajectoryLogObservations"), 1,
+	TEXT("1 writes the 33-float policy observation (\"obs\", \"obs_mode\") into decision rows of ")
+	TEXT("agent_*.jsonl and mass_trajectories.jsonl. 0 keeps the earlier row format. 2 also writes the ")
+	TEXT("same state through the encoder that is not selected (\"obs_alt\", \"obs_alt_mode\")."),
+	ECVF_Default);
+
+static TAutoConsoleVariable<int32> CVarPCSPObservationMode(
+	TEXT("pcsp.ObservationMode"), 0,
+	TEXT("Encoder for the policy observation: 0 = legacy (legacy_mass / legacy_actor), ")
+	TEXT("1 = candidate v3_city_1 (v3 slot meanings on a self-plus-three-nearest scene)."),
+	ECVF_Default);
 
 namespace PCSPObservationContract
 {
@@ -239,6 +253,168 @@ namespace PCSPObservationContract
 		};
 		return ObjectIndex >= 0 && ObjectIndex < NumObjects ? Table[ObjectIndex]
 			: EPCSPAffordanceCategory::None;
+	}
+
+	bool ShouldLogObservations()
+	{
+		return CVarPCSPTrajectoryLogObservations.GetValueOnAnyThread() != 0;
+	}
+
+	bool ShouldLogAlternateObservation()
+	{
+		return CVarPCSPTrajectoryLogObservations.GetValueOnAnyThread() == 2;
+	}
+
+	EObservationMode GetObservationMode()
+	{
+		return CVarPCSPObservationMode.GetValueOnAnyThread() == 1
+			? EObservationMode::City : EObservationMode::Legacy;
+	}
+
+	int32 CityObjectIndex(const EPCSPAffordanceCategory Category)
+	{
+		for (int32 Index = 0; Index < NumObjects; ++Index)
+		{
+			if (ObjectCategory(Index) == Category) { return Index; }
+		}
+		return INDEX_NONE;
+	}
+
+	int32 CityGridCell(const double Unit)
+	{
+		// The comparison is false for NaN, which therefore lands in cell 0.
+		if (!(Unit > 0.)) { return 0; }
+		return FMath::Min(GridSize - 1, static_cast<int32>(FMath::Min(Unit, 1.) * GridSize));
+	}
+
+	int32 CityHourOfDay(const float TimeSeconds)
+	{
+		if (!FMath::IsFinite(TimeSeconds) || TimeSeconds <= 0.f) { return 0; }
+		const double DayFraction = FMath::Fmod(static_cast<double>(TimeSeconds),
+			static_cast<double>(LegacyDaySeconds)) / static_cast<double>(LegacyDaySeconds);
+		return FMath::Clamp(static_cast<int32>(DayFraction * (LastHourOfDay + 1)), 0, LastHourOfDay);
+	}
+
+	int32 CityRawAction(const int32 RawActionIndex)
+	{
+		return RawActionIndex >= 0 && RawActionIndex < NumRawActions ? RawActionIndex : 0;
+	}
+
+	int32 NearestCityObject(const FVector2D& Location, const TConstArrayView<FCityZone> Zones)
+	{
+		int32 BestObject = INDEX_NONE;
+		double BestDistance = TNumericLimits<double>::Max();
+		for (const FCityZone& Zone : Zones)
+		{
+			const int32 Object = CityObjectIndex(Zone.Category);
+			if (Object == INDEX_NONE) { continue; }
+			const double Distance = FMath::Abs(Zone.Location.X - Location.X)
+				+ FMath::Abs(Zone.Location.Y - Location.Y);
+			if (Distance < BestDistance || (Distance == BestDistance && Object < BestObject))
+			{
+				BestDistance = Distance;
+				BestObject = Object;
+			}
+		}
+		return BestObject;
+	}
+
+	void FCityFrame::BuildFromZones(const TConstArrayView<FCityZone> Zones)
+	{
+		FBox2D Bounds(ForceInit);
+		for (const FCityZone& Zone : Zones) { Bounds += Zone.Location; }
+		if (!Bounds.bIsValid) { return; }
+		const FVector2D Size = Bounds.GetSize();
+		Origin = Bounds.Min;
+		Extent = FVector2D(Size.X > 1. ? Size.X : 2. * FallbackHalfSize,
+			Size.Y > 1. ? Size.Y : 2. * FallbackHalfSize);
+		if (Size.X <= 1.) { Origin.X = Bounds.Min.X - FallbackHalfSize; }
+		if (Size.Y <= 1.) { Origin.Y = Bounds.Min.Y - FallbackHalfSize; }
+	}
+
+	FVector2D FCityFrame::ToUnit(const FVector2D& Location) const
+	{
+		return FVector2D(FMath::Clamp((Location.X - Origin.X) / Extent.X, 0., 1.),
+			FMath::Clamp((Location.Y - Origin.Y) / Extent.Y, 0., 1.));
+	}
+
+	void BuildCityObservation(const FCityInputs& Inputs, TArray<float>& OutObservation)
+	{
+		OutObservation.Reset();
+		OutObservation.Reserve(ObsDim);
+		const double Scale = static_cast<double>(GridSize - 1);
+		const FIntPoint SelfCell(CityGridCell(Inputs.UnitPosition.X), CityGridCell(Inputs.UnitPosition.Y));
+
+		// [0:3]
+		OutObservation.Add(Ratio(SelfCell.X, Scale));
+		OutObservation.Add(Ratio(SelfCell.Y, Scale));
+		OutObservation.Add(Ratio(CityHourOfDay(Inputs.TimeSeconds), static_cast<double>(LastHourOfDay)));
+
+		// [3:11] a NaN need is written as 0, the depleted end.
+		for (const float Need : Inputs.Needs)
+		{
+			OutObservation.Add(Need > 0.f ? FMath::Min(Need, 1.f) : 0.f);
+		}
+
+		// [11:19]
+		for (int32 Index = 0; Index < NumObjects; ++Index)
+		{
+			OutObservation.Add(Index == Inputs.NearestObject ? 1.f : 0.f);
+		}
+
+		// [19:24]
+		FIntPoint NeighborCells[CityNeighborCount];
+		int32 NeighborActions[CityNeighborCount];
+		int32 Nearby = 0;
+		for (int32 Index = 0; Index < CityNeighborCount; ++Index)
+		{
+			NeighborCells[Index] = FIntPoint::ZeroValue;
+			NeighborActions[Index] = 0;
+			if (!Inputs.Neighbors.IsValidIndex(Index)) { continue; }
+			const FCityNeighbor& Neighbor = Inputs.Neighbors[Index];
+			NeighborCells[Index] = FIntPoint(CityGridCell(Neighbor.UnitPosition.X),
+				CityGridCell(Neighbor.UnitPosition.Y));
+			NeighborActions[Index] = CityRawAction(Neighbor.LastRawAction);
+			const FIntPoint Delta = NeighborCells[Index] - SelfCell;
+			if (FMath::Max(FMath::Abs(Delta.X), FMath::Abs(Delta.Y)) <= 1) { ++Nearby; }
+		}
+		const int32 LastRawAction = CityRawAction(Inputs.LastRawAction);
+		const int32 Run = FMath::Max(0, Inputs.RawRepeatRun);
+		OutObservation.Add(Ratio(Nearby, static_cast<double>(NumAgents)));
+		OutObservation.Add(IsRawActionSocial(LastRawAction) ? 1.f : 0.f);
+		OutObservation.Add(LastRawAction == 7 ? 1.f : 0.f);
+		OutObservation.Add(Ratio(FMath::Min(Run, MaxRepeat), static_cast<double>(MaxRepeat)));
+		OutObservation.Add(Ratio(FMath::Min(Run, MaxNovelSteps), static_cast<double>(MaxNovelSteps)));
+
+		// [24:33]
+		for (int32 Index = 0; Index < CityNeighborCount; ++Index)
+		{
+			OutObservation.Add(Ratio(NeighborCells[Index].X, Scale));
+			OutObservation.Add(Ratio(NeighborCells[Index].Y, Scale));
+			OutObservation.Add(Ratio(NeighborActions[Index], static_cast<double>(NumRawActions - 1)));
+		}
+		check(OutObservation.Num() == ObsDim);
+	}
+
+	void AppendObservationLogFields(FString& Out, const TConstArrayView<float> Observation,
+		const TCHAR* ObsMode, const bool bAlternate)
+	{
+		Out += bAlternate ? TEXT("\"obs_alt_mode\":\"") : TEXT("\"obs_mode\":\"");
+		Out += ObsMode;
+		Out += bAlternate ? TEXT("\",\"obs_alt\":[") : TEXT("\",\"obs\":[");
+		for (int32 Index = 0; Index < Observation.Num(); ++Index)
+		{
+			if (Index > 0) { Out += TEXT(","); }
+			if (FMath::IsFinite(Observation[Index]))
+			{
+				Out += FString::Printf(TEXT("%.9g"), Observation[Index]);
+			}
+			else
+			{
+				Out += TEXT("null");
+			}
+		}
+		Out += TEXT("]");
 	}
 
 	int32 LegacyCategorySlot(const EPCSPAffordanceCategory Category)

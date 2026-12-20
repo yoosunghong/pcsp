@@ -21,6 +21,8 @@ struct FPCSPMassAgentSnapshot
 	float Needs[8] = {};
 	EPCSPActionType Action = EPCSPActionType::IdleReflect;
 	EPCSPAffordanceCategory Category = EPCSPAffordanceCategory::Idle;
+	/** Raw model index behind Action; INDEX_NONE when no model chose it. */
+	int32 RawActionIndex = INDEX_NONE;
 	FVector Location = FVector::ZeroVector;
 	FRotator Rotation = FRotator::ZeroRotator;
 	FVector Target = FVector::ZeroVector;
@@ -31,6 +33,8 @@ struct FPCSPMassAgentSnapshot
 	/** Target is a free-roam stroll point rather than a reserved interaction slot. */
 	bool bWandering = false;
 	TArray<EPCSPActionType> RecentActions;
+	/** Parallel to RecentActions. */
+	TArray<int32> RecentRawActionIndices;
 	TArray<float> RecentActionTimes;
 };
 

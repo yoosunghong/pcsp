@@ -1,15 +1,17 @@
 # v3-base observation and model contract (Python ↔ UE)
 
-Status: 2026-12-19. Python side reproduced and tested. UE side written but **not
-compiled or run** — UE 5.8 was not installed on the machine that made this change.
-Every UE number below comes from a Python transcription of the UE encoders and is
-labelled as such.
+Status: 2026-12-20. Python side reproduced and tested. UE side built and run on
+UE 5.9.0. The UE numbers below were first produced by a Python transcription of
+the UE encoders; the UE dump reproduces them exactly (max abs difference 0 over
+76 rows, `results/obs_contract/*_ue_dump.*`), and the UE reference encoder
+matches Python with zero error.
 
 The deployed `full` policy reads 33 floats produced by
 `src/env/mini_inzoi_v3.py::MiniInzoiV3Env._make_obs` for a 4-agent scene. Copying
 the ONNX file to Unreal does not make Unreal describe a situation the same way.
 This contract pins the 4-agent case down as data so the difference can be
-reproduced and then closed. It says nothing yet about the city map.
+reproduced and then closed. For the city map there is a candidate encoding,
+`v3_city_1` (off by default), described in the last section.
 
 ## Files
 
@@ -102,8 +104,14 @@ tolerance of 1e-3; no top-1 change. ONNX single-row, 76-row batch and shuffled
 batch agree within the same tolerance. The smallest top-1 margin in the set is
 0.0093, about 2,000 times the largest error.
 
-Not yet done: the same comparison through UE's NNE runtime, individually and
-batched. `PCSPInferenceReplay.cpp` compares UE sync against UE batch only.
+The same comparison through UE's NNE runtime (2026-12-20, UE 5.9.0,
+`NNERuntimeORTCpu`, test `PCSP.ObservationContract.NNELogitsMatchOnnx`): max abs
+error 0 on all 76 rows against the stored `logits_onnx`, for the shipped sync
+path, for `pcsp.PolicyMode 2` against `logits_onnx_zero_persona`, and for one
+dynamic 76-row batch in fixture order and in reverse order. No top-1 change.
+Per-row table: `results/obs_contract/logits_ue_nne_vs_onnx.csv`. The inputs are
+the Python observation vectors, so this covers the model runtime only, on one
+machine and one CPU; it says nothing about the UE encoders.
 
 ### UE encoders vs the contract (Python transcription, 76 rows)
 
@@ -137,12 +145,45 @@ transfer to the 1,024-NPC city, where no 4-agent scene exists.
 
 ## What this does not cover
 
-- The UE code is unbuilt. The transcription result needs confirming with the UE
-  dump before it is quoted as a UE measurement.
-- City mapping (§2.3 step 4 of the improvement plan): zone ↔ object table,
-  unmapped zones, fixed three vs nearest three, distance thresholds, padding,
-  observation age under async inference.
+- A replayed session. Extracting the legacy encoders was checked instead by a
+  bit-level comparison with the pre-refactor arithmetic (UE test
+  `PCSP.ObservationContract.LegacyEncodersMatchPreRefactor`, 0 differences,
+  2026-12-20). How the runtime gathers world state before encoding is not
+  covered by that test.
+- Whether the candidate city mapping below gives acceptable behaviour. It has
+  not been evaluated beyond logits.
 - Needs initial values, decay and restore amounts, and time units across the
   three paths.
-- Runtime switch. The contract encoder is not wired into the Mass processor or
-  the Actor component; both still send the legacy vector.
+- The default runtime observation. Both paths still send the legacy vector
+  unless `pcsp.ObservationMode 1` is set.
+
+## Candidate city encoding `v3_city_1` (2026-12-20)
+
+UE `pcsp.ObservationMode 1` turns a city state into the v3 scene "self plus the
+three nearest agents" and writes it with the v3 slot meanings, quantising every
+slot to a value `_make_obs` can produce (6x6 cells, hour 0..23, raw action
+indices, the Manhattan-nearest zone that maps to one of the eight objects).
+The slot table and the design choices are in
+`ue/cnzoi/docs/contracts/observation-contract.md`.
+
+What is established:
+
+- On the 76 fixture rows it equals the v3 reference vector bit for bit (UE test
+  `CityModeMatchesReferenceOnV3Scenes`).
+- On six headless UE sessions (20 s, seed 17, city map; 622 decision rows with
+  both encodings of the same state logged), every `v3_city_1` row lies on the v3
+  per-slot support and every legacy row lies off it
+  (`scripts/compare_ue_observation_modes.py`,
+  `results/obs_contract/obs_mode_comparison_{legacy,city}_run.json`).
+- With state and persona held fixed, switching the encoding changes the top-1
+  action in 28-56% of rows (mean abs logit delta 1.1-1.4).
+
+What is not:
+
+- Behaviour. No rendered run and no outcome metric per mode.
+- The joint distribution. Only per-slot support matches; v3 never saw a crowd or
+  more than eight objects. Slot 19 is 0.75 in every city-encoded row.
+- Retraining. None was done; the deployed checkpoint is unchanged.
+
+A session run in this mode tags its rows `"obs_mode":"v3_city_1"` and must not
+be pooled with legacy sessions.

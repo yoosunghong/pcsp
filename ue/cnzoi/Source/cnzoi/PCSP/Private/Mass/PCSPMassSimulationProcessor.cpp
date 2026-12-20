@@ -227,6 +227,67 @@ namespace
 		PCSPObservationContract::BuildLegacyMassObservation(Inputs, OutObservation);
 	}
 
+	/** Whole-population snapshot the `v3_city_1` encoder picks its three neighbours from. */
+	struct FPCSPMassCityAgent
+	{
+		FVector2D Location = FVector2D::ZeroVector;
+		int32 StableIndex = INDEX_NONE;
+		int32 RawActionIndex = INDEX_NONE;
+	};
+
+	/**
+	 * Gathers fragment state for the candidate city encoder. The three nearest
+	 * other agents are found by a linear scan of the snapshot (ties go to the lower
+	 * stable index) and written in stable-index order, as v3 orders agents by index.
+	 */
+	void BuildMassCityObservation(const FVector& Location, float Now,
+		const FPCSPMassNeedsFragment& Needs, const FPCSPMassIntentFragment& Intent,
+		const FPCSPMassHistoryFragment& History, int32 StableIndex,
+		TConstArrayView<FPCSPMassCityAgent> Agents,
+		TConstArrayView<PCSPObservationContract::FCityZone> Zones,
+		const FPCSPMassDistrictFrame& Frame, TArray<float>& OutObservation)
+	{
+		using namespace PCSPObservationContract;
+		const FVector2D Location2D(Location);
+		FCityInputs Inputs;
+		Inputs.UnitPosition = Frame.ToUnit(Location);
+		Inputs.TimeSeconds = Now;
+		for (int32 Index = 0; Index < 8; ++Index) { Inputs.Needs[Index] = Needs.Values[Index]; }
+		Inputs.NearestObject = NearestCityObject(Location2D, Zones);
+		// Intent and History still describe the previous decision here.
+		Inputs.LastRawAction = Intent.RawActionIndex;
+		Inputs.RawRepeatRun = History.RawRepeatRun;
+
+		struct FCandidate { double DistanceSq; const FPCSPMassCityAgent* Agent; };
+		TArray<FCandidate, TInlineAllocator<CityNeighborCount + 1>> Nearest;
+		for (const FPCSPMassCityAgent& Other : Agents)
+		{
+			if (Other.StableIndex == StableIndex) { continue; }
+			const double DistanceSq = FVector2D::DistSquared(Location2D, Other.Location);
+			int32 InsertAt = Nearest.Num();
+			while (InsertAt > 0 && (DistanceSq < Nearest[InsertAt - 1].DistanceSq
+				|| (DistanceSq == Nearest[InsertAt - 1].DistanceSq
+					&& Other.StableIndex < Nearest[InsertAt - 1].Agent->StableIndex)))
+			{
+				--InsertAt;
+			}
+			if (InsertAt >= CityNeighborCount) { continue; }
+			Nearest.Insert(FCandidate{DistanceSq, &Other}, InsertAt);
+			if (Nearest.Num() > CityNeighborCount) { Nearest.Pop(EAllowShrinking::No); }
+		}
+		Nearest.Sort([](const FCandidate& A, const FCandidate& B)
+		{
+			return A.Agent->StableIndex < B.Agent->StableIndex;
+		});
+		for (const FCandidate& Candidate : Nearest)
+		{
+			FCityNeighbor& Neighbor = Inputs.Neighbors.AddDefaulted_GetRef();
+			Neighbor.UnitPosition = Frame.ToUnit(FVector(Candidate.Agent->Location, 0.));
+			Neighbor.LastRawAction = Candidate.Agent->RawActionIndex;
+		}
+		BuildCityObservation(Inputs, OutObservation);
+	}
+
 	int32 NeedIndexForCategory(EPCSPAffordanceCategory Category)
 	{
 		switch (Category)
@@ -312,11 +373,45 @@ void UPCSPMassSimulationProcessor::Execute(FMassEntityManager& EntityManager, FM
 	FPCSPMassDistrictFrame DistrictFrame;
 	DistrictFrame.BuildFromZones(ZoneTargets);
 	FPCSPMassNeighborGrid NeighborGrid(DistrictFrame);
+
+	// `pcsp.ObservationMode 1` sends the candidate city vector. The snapshot it
+	// needs is also taken when the alternate vector is being logged.
+	const bool bCityMode = PCSPObservationContract::GetObservationMode()
+		== PCSPObservationContract::EObservationMode::City;
+	const bool bLogAlternate = PCSPObservationContract::ShouldLogObservations()
+		&& PCSPObservationContract::ShouldLogAlternateObservation();
+	const bool bNeedCityState = bCityMode || bLogAlternate;
+	TArray<FPCSPMassCityAgent> CityAgents;
+	TArray<PCSPObservationContract::FCityZone> CityZones;
+	if (bNeedCityState)
+	{
+		CityZones.Reserve(ZoneTargets.Num());
+		for (const FPCSPMassZoneTarget& Zone : ZoneTargets)
+		{
+			CityZones.Add({Zone.Category, FVector2D(Zone.Location)});
+		}
+	}
+
 	EntityQuery.ForEachEntityChunk(Context,
-		[this, &ZoneTargets, &ZoneIndexByVisualizationIndex, &Population, &NeighborGrid]
+		[this, &ZoneTargets, &ZoneIndexByVisualizationIndex, &Population, &NeighborGrid,
+		 bNeedCityState, &CityAgents]
 		(FMassExecutionContext& ChunkContext)
 	{
 		Population += ChunkContext.GetNumEntities();
+		if (bNeedCityState)
+		{
+			const TConstArrayView<FTransformFragment> CityTransforms =
+				ChunkContext.GetFragmentView<FTransformFragment>();
+			const TConstArrayView<FPCSPMassPersonaFragment> CityPersonas =
+				ChunkContext.GetFragmentView<FPCSPMassPersonaFragment>();
+			const TConstArrayView<FPCSPMassIntentFragment> CityIntents =
+				ChunkContext.GetFragmentView<FPCSPMassIntentFragment>();
+			for (FMassExecutionContext::FEntityIterator It = ChunkContext.CreateEntityIterator(); It; ++It)
+			{
+				CityAgents.Add({FVector2D(CityTransforms[It].GetTransform().GetLocation()),
+					CityPersonas[It].StableIndex, CityIntents[It].RawActionIndex});
+			}
+		}
 		const TArrayView<FPCSPMassMoveTargetFragment> MoveTargets =
 			ChunkContext.GetMutableFragmentView<FPCSPMassMoveTargetFragment>();
 		const TConstArrayView<FTransformFragment> Transforms =
@@ -392,13 +487,15 @@ void UPCSPMassSimulationProcessor::Execute(FMassEntityManager& EntityManager, FM
 		FTransform& Transform,
 		EPCSPActionType Action,
 		int32 PolicyActionIndex,
-		double PolicyMicros)
+		double PolicyMicros,
+		const FPendingSampleObservation& Sampled)
 	{
 		Intent.Action = Action;
+		Intent.RawActionIndex = FPCSPMassHistoryFragment::PackRawActionIndex(PolicyActionIndex);
 		Intent.Category = UPCSPPolicySubsystem::ActionToCategory(Intent.Action);
 		Intent.NextDecisionTime = Now +
 			FMath::Max(0.1f, CVarPCSPMassDecisionInterval.GetValueOnGameThread());
-		History.AddDecision(Action, Now);
+		History.AddDecision(Action, Now, PolicyActionIndex);
 		WindowPolicyMicros += PolicyMicros;
 		++WindowDecisions;
 
@@ -418,12 +515,32 @@ void UPCSPMassSimulationProcessor::Execute(FMassEntityManager& EntityManager, FM
 				? ActionEnum->GetNameStringByValue(static_cast<int64>(Intent.Action))
 				: FString::FromInt(static_cast<int32>(Intent.Action));
 			const FVector Location = Transform.GetLocation();
-			PendingTrajectoryLines.Add(FString::Printf(
+			FString Line = FString::Printf(
 				TEXT("{\"t\":%.3f,\"tier\":\"mass\",\"stable_index\":%d,")
 				TEXT("\"persona_id\":%d,\"policy_action_index\":%d,\"action\":\"%s\",")
-				TEXT("\"pos\":[%.1f,%.1f],\"needs\":%s}"),
+				TEXT("\"pos\":[%.1f,%.1f],\"needs\":%s"),
 				Now, Persona.StableIndex, Persona.PersonaId, PolicyActionIndex,
-				*ActionName, Location.X, Location.Y, *NeedsJson));
+				*ActionName, Location.X, Location.Y, *NeedsJson);
+			// The vector the policy was given for this decision. With async
+			// inference it was built on an earlier frame, so "obs_t" is the build
+			// time and `t - obs_t` is the age of the observation when it was applied.
+			// A row with policy_action_index -1 came from the needs fallback: the
+			// vector was built but the policy did not produce the action.
+			if (Sampled.Observation.Num() > 0 && Sampled.ObsMode != nullptr)
+			{
+				Line += FString::Printf(TEXT(",\"obs_t\":%.3f,"), Sampled.BuildTime);
+				PCSPObservationContract::AppendObservationLogFields(Line, Sampled.Observation,
+					Sampled.ObsMode);
+				// The same state through the encoder that was not sent to the policy.
+				if (Sampled.AltObservation.Num() > 0 && Sampled.AltObsMode != nullptr)
+				{
+					Line += TEXT(",");
+					PCSPObservationContract::AppendObservationLogFields(Line,
+						Sampled.AltObservation, Sampled.AltObsMode, true);
+				}
+			}
+			Line += TEXT("}");
+			PendingTrajectoryLines.Add(MoveTemp(Line));
 		}
 
 		FPCSPMassZoneTarget* BestTarget = nullptr;
@@ -507,6 +624,7 @@ void UPCSPMassSimulationProcessor::Execute(FMassEntityManager& EntityManager, FM
 	EntityQuery.ForEachEntityChunk(Context,
 		[this, Policy, &ZoneTargets, Now, DeltaTime, &DecisionsRemaining,
 		 &Population, &Observation, &NeighborGrid, &DistrictFrame,
+		 bCityMode, bLogAlternate, &CityAgents, &CityZones,
 		 &CompletedByStableIndex, CompletedBatch,
 		 AsyncMicrosPerResult, bQueueAsync, AsyncBatchLimit, &AsyncRequests, &CompleteDecision,
 		 DecisionWindowStart, DecisionWindowSize]
@@ -666,10 +784,13 @@ void UPCSPMassSimulationProcessor::Execute(FMassEntityManager& EntityManager, FM
 					const EPCSPActionType Action = CompletedBatch.bSuccess
 						? Result->Action
 						: SelectNeedsFallback(Needs);
+					FPendingSampleObservation Sampled;
+					PendingSampleObservations.RemoveAndCopyValue(Persona.StableIndex, Sampled);
 					CompleteDecision(Persona, Needs, Intent, MoveTarget, History, Transform,
 						Action,
 						CompletedBatch.bSuccess ? Result->PolicyActionIndex : INDEX_NONE,
-						CompletedBatch.bSuccess ? AsyncMicrosPerResult : 0.0);
+						CompletedBatch.bSuccess ? AsyncMicrosPerResult : 0.0,
+						Sampled);
 				}
 				continue;
 			}
@@ -678,14 +799,43 @@ void UPCSPMassSimulationProcessor::Execute(FMassEntityManager& EntityManager, FM
 			if (!PCSPMassRuntime::IsInDecisionWindow(Persona.StableIndex,
 				DecisionWindowStart, DecisionWindowSize, Population)) { continue; }
 			--DecisionsRemaining;
-			BuildMassObservation(Transform.GetLocation(), Now, Needs, Intent, History,
-				NeighborGrid.CountNeighbors(Transform.GetLocation()),
-				FMath::Max(1, Population), DistrictFrame, Observation);
+			const auto BuildLegacy = [&](TArray<float>& Out)
+			{
+				BuildMassObservation(Transform.GetLocation(), Now, Needs, Intent, History,
+					NeighborGrid.CountNeighbors(Transform.GetLocation()),
+					FMath::Max(1, Population), DistrictFrame, Out);
+			};
+			const auto BuildCity = [&](TArray<float>& Out)
+			{
+				BuildMassCityObservation(Transform.GetLocation(), Now, Needs, Intent, History,
+					Persona.StableIndex, CityAgents, CityZones, DistrictFrame, Out);
+			};
+			if (bCityMode) { BuildCity(Observation); } else { BuildLegacy(Observation); }
 
 			// Stable per-agent, advancing per decision: two neighbours never draw the
 			// same sample, and replaying the same decision sequence reproduces the run.
 			const int32 DecisionSeed = static_cast<int32>(HashCombineFast(
 				GetTypeHash(Persona.StableIndex), GetTypeHash(History.DecisionCount)));
+			const int32 SampleCount = FMath::Max(0,
+				CVarPCSPMassTrajectorySampleCount.GetValueOnGameThread());
+			const bool bRecordTrajectory = Persona.StableIndex < SampleCount;
+			const bool bRecordObservation = bRecordTrajectory
+				&& PCSPObservationContract::ShouldLogObservations();
+			FPendingSampleObservation Sampled;
+			if (bRecordObservation)
+			{
+				Sampled.Observation = Observation;
+				Sampled.BuildTime = Now;
+				Sampled.ObsMode = bCityMode ? PCSPObservationContract::CityObsMode
+					: PCSPObservationContract::LegacyMassObsMode;
+				if (bLogAlternate)
+				{
+					if (bCityMode) { BuildLegacy(Sampled.AltObservation); }
+					else { BuildCity(Sampled.AltObservation); }
+					Sampled.AltObsMode = bCityMode ? PCSPObservationContract::LegacyMassObsMode
+						: PCSPObservationContract::CityObsMode;
+				}
+			}
 
 			if (bQueueAsync && AsyncRequests.Num() < AsyncBatchLimit)
 			{
@@ -695,12 +845,14 @@ void UPCSPMassSimulationProcessor::Execute(FMassEntityManager& EntityManager, FM
 				Request.DecisionSeed = DecisionSeed;
 				Request.Observation = Observation;
 				Intent.bInferencePending = true;
+				// The request owns its copy and is gone by the time the result is
+				// applied, so sampled agents keep theirs here until then.
+				if (bRecordObservation)
+				{
+					PendingSampleObservations.Add(Persona.StableIndex, MoveTemp(Sampled));
+				}
 				continue;
 			}
-
-			const int32 SampleCount = FMath::Max(0,
-				CVarPCSPMassTrajectorySampleCount.GetValueOnGameThread());
-			const bool bRecordTrajectory = Persona.StableIndex < SampleCount;
 			int32 PolicyActionIndex = INDEX_NONE;
 			EPCSPActionType Action = EPCSPActionType::None;
 			const double PolicyStart = FPlatformTime::Seconds();
@@ -721,6 +873,7 @@ void UPCSPMassSimulationProcessor::Execute(FMassEntityManager& EntityManager, FM
 					else
 					{
 						Action = Policy->RunInference(Observation, Persona.PersonaId, DecisionSeed);
+						PolicyActionIndex = Policy->GetLastSelectedActionIndex();
 					}
 				}
 				else
@@ -729,7 +882,8 @@ void UPCSPMassSimulationProcessor::Execute(FMassEntityManager& EntityManager, FM
 				}
 			}
 			CompleteDecision(Persona, Needs, Intent, MoveTarget, History, Transform,
-				Action, PolicyActionIndex, (FPlatformTime::Seconds() - PolicyStart) * 1e6);
+				Action, PolicyActionIndex, (FPlatformTime::Seconds() - PolicyStart) * 1e6,
+				Sampled);
 		}
 	});
 	DecisionCursor = (DecisionWindowStart + DecisionWindowSize) % FMath::Max(1, Population);

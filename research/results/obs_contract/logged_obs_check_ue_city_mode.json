@@ -1,0 +1,96 @@
+{
+  "mass": [
+    {
+      "file": "..\\ue\\cnzoi\\Saved\\PCSP\\Evaluation\\62282fc4e02140b1a9bc6b39fe1685c4\\run_001_trajectories\\mass_trajectories.jsonl",
+      "rows": 66,
+      "rows_with_obs": 66,
+      "city_mode_rows": 66,
+      "city_rows_off_v3_support": 0,
+      "fallback_rows": 0,
+      "position_rows_checked": 6,
+      "max_abs_error": {
+        "needs": 4.9925041198717324e-05,
+        "time": 8.09845718263702e-10,
+        "position": 2.384185793236071e-08
+      },
+      "max_obs_age_s": 0.16100000000000136,
+      "slots_outside_0_1": {},
+      "problems": []
+    },
+    {
+      "file": "..\\ue\\cnzoi\\Saved\\PCSP\\Evaluation\\a659360a670d4e03bc80a1dbc4dd7c3d\\run_001_trajectories\\mass_trajectories.jsonl",
+      "rows": 79,
+      "rows_with_obs": 79,
+      "city_mode_rows": 0,
+      "city_rows_off_v3_support": 0,
+      "fallback_rows": 0,
+      "position_rows_checked": 79,
+      "max_abs_error": {
+        "needs": 4.997138977047566e-05,
+        "time": 8.135141928988787e-07,
+        "position": 9.263558283789664e-07
+      },
+      "max_obs_age_s": 0.0,
+      "slots_outside_0_1": {},
+      "problems": []
+    },
+    {
+      "file": "..\\ue\\cnzoi\\Saved\\PCSP\\Evaluation\\d796582b97d9405493a0b4d603b2b9ba\\run_001_trajectories\\mass_trajectories.jsonl",
+      "rows": 70,
+      "rows_with_obs": 70,
+      "city_mode_rows": 70,
+      "city_rows_off_v3_support": 0,
+      "fallback_rows": 0,
+      "position_rows_checked": 70,
+      "max_abs_error": {
+        "needs": 4.995489120485086e-05,
+        "time": 8.09845718263702e-10,
+        "position": 2.384185793236071e-08
+      },
+      "max_obs_age_s": 0.0,
+      "slots_outside_0_1": {},
+      "problems": []
+    },
+    {
+      "file": "..\\ue\\cnzoi\\Saved\\PCSP\\Evaluation\\f7fbf59d4c2f4dc681b623d543d3f6d2\\run_001_trajectories\\mass_trajectories.jsonl",
+      "rows": 70,
+      "rows_with_obs": 70,
+      "city_mode_rows": 70,
+      "city_rows_off_v3_support": 0,
+      "fallback_rows": 0,
+      "position_rows_checked": 70,
+      "max_abs_error": {
+        "needs": 4.9936866760247334e-05,
+        "time": 8.09845718263702e-10,
+        "position": 2.384185793236071e-08
+      },
+      "max_obs_age_s": 0.0,
+      "slots_outside_0_1": {},
+      "problems": []
+    }
+  ],
+  "actor": {
+    "files": 128,
+    "decisions": 337,
+    "decisions_with_obs": 337,
+    "city_mode_decisions": 179,
+    "city_decisions_off_v3_support": 0,
+    "decisions_replayed": 337,
+    "replay_top1_changed": 0,
+    "max_abs_error": {
+      "needs": 0.0004953675270080726,
+      "time": 8.201726774377874e-07,
+      "logits": 4.998731613159446e-05
+    },
+    "slots_outside_0_1": {
+      "25": 86,
+      "27": 83,
+      "24": 80,
+      "30": 82,
+      "28": 96,
+      "31": 86
+    },
+    "problems": []
+  },
+  "ok": true
+}

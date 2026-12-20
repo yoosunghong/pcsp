@@ -64,7 +64,23 @@ public:
 	 *  pass <0 to omit. Used for T1.3 latency-budget telemetry. */
 	void RecordDecisionWithLogits(EPCSPActionType Action, float UrgencyScore,
 	                              TArrayView<const float> Logits,
-	                              double InferenceMicros = -1.0);
+	                              double InferenceMicros = -1.0,
+	                              TConstArrayView<float> Observation = TConstArrayView<float>(),
+	                              const TCHAR* ObsMode = nullptr,
+	                              TConstArrayView<float> AltObservation = TConstArrayView<float>(),
+	                              const TCHAR* AltObsMode = nullptr);
+
+	/**
+	 * Extra JSON fields of a decision row (no surrounding commas or braces):
+	 * policy index and logits when bIncludeLogits, the inference time when >= 0,
+	 * and "obs_mode"/"obs" when an observation and a mode name are given.
+	 */
+	static FString BuildDecisionExtraFields(TConstArrayView<float> Logits, bool bIncludeLogits,
+	                                        double InferenceMicros,
+	                                        TConstArrayView<float> Observation,
+	                                        const TCHAR* ObsMode,
+	                                        TConstArrayView<float> AltObservation = TConstArrayView<float>(),
+	                                        const TCHAR* AltObsMode = nullptr);
 
 	UFUNCTION(BlueprintCallable, Category="PCSP|Trajectory")
 	void RecordInteractionComplete(EPCSPActionType Action, FGameplayTag Affordance,

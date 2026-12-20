@@ -27,9 +27,31 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="PCSP|Observation")
 	int32 ObservationDim = 40;
 
+	/** Name of the encoder that built the last observation (`legacy_actor` or `v3_city_1`). */
+	const TCHAR* GetLastObsMode() const { return LastObsMode; }
+
+	/** The same state through the other encoder; empty unless pcsp.TrajectoryLogObservations is 2. */
+	const TArray<float>& GetLastAlternateObservation() const { return LastAlternateObservation; }
+	const TCHAR* GetLastAlternateObsMode() const { return LastAlternateObsMode; }
+
+	/**
+	 * Tell the component which raw model index (0..19, or INDEX_NONE when no model
+	 * chose the action) the decision that used the last observation produced. The
+	 * `v3_city_1` encoder reads it for this agent and for its neighbours.
+	 */
+	void NotePolicyDecision(int32 RawActionIndex);
+	int32 GetLastRawAction() const { return LastRawAction; }
+
 protected:
 	UPROPERTY() TObjectPtr<UPCSPNeedsComponent> Needs;
 	UPROPERTY() TObjectPtr<UPCSPSocialContextComponent> Social;
 
 	TArray<float> LastObservation;
+	const TCHAR* LastObsMode = nullptr;
+	TArray<float> LastAlternateObservation;
+	const TCHAR* LastAlternateObsMode = nullptr;
+
+	int32 LastRawAction = INDEX_NONE;
+	/** v3 repeat counter over raw indices; see FPCSPMassHistoryFragment::RawRepeatRun. */
+	int32 RawRepeatRun = 0;
 };

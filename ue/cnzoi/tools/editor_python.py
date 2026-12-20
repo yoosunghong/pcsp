@@ -8,7 +8,7 @@ import time
 parser = argparse.ArgumentParser()
 parser.add_argument("script", type=Path)
 args = parser.parse_args()
-sys.path.insert(0, "C:/Program Files/Epic Games/UE_5.8/Engine/Plugins/Experimental/PythonScriptPlugin/Content/Python")
+sys.path.insert(0, "E:/UE/UE_5.9/Engine/Plugins/Experimental/PythonScriptPlugin/Content/Python")
 import remote_execution
 
 remote = remote_execution.RemoteExecution()
