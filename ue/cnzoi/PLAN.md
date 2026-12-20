@@ -81,6 +81,10 @@ Movement is an execution detail, not a policy action. The policy should output s
       v3 training support, every legacy row is outside it; top-1 changes in
       28-56% of rows. Known weakness: slot 19 is 0.75 in every city row.
       No behaviour run, no retraining; the candidate is not adopted.
+- [ ] Decide whether `v3_city_1` is adopted: settle the slot 19 definition,
+      measure the neighbour scan cost in mode 1, and compare rendered behaviour
+      per mode over at least one 600 s day. Steps and done condition are in
+      `docs/guides/next-steps.ko.md`, item 5.
 - [x] Replace the README link to the untracked `PORTFOLIO.md`; record the three
       quoted measurements with conditions in
       `docs/validation/measurement-provenance.md`.
