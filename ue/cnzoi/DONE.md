@@ -2,6 +2,28 @@
 
 Use this file to record completed UE5 work, important implementation decisions, generated artifact paths, failed attempts, and follow-up requirements.
 
+## 2026-12-20 - Blueprint compile check and Windows Shipping package on UE 5.9
+
+- `UnrealEditor-Cmd cnzoi.uproject -run=CompileAllBlueprints -unattended -nullrhi`:
+  660 Blueprints compiled (17 under `/Game/PCSP/Blueprints`, 316 DieselPunk
+  actors, the rest engine/plugin), 0 errors, 0 warnings, 0 failed to load.
+- `Build.bat cnzoi Win64 Shipping`: compiled and linked. First Game-target build
+  under Build Settings V8, where `Source/cnzoi/Tests` is excluded.
+- `RunUAT BuildCookRun -platform=Win64 -clientconfig=Shipping -build -cook -stage
+  -pak -iostore -nocompileeditor`: BUILD SUCCESSFUL. 1,694 packages cooked (7
+  skipped by platform), 0 errors, cook took 3,414 s. Staged IoStore package is
+  2.5 GB under `Saved/StagedBuilds/Windows`; the manifest lists
+  `pcsp_actor.onnx` and the persona JSON files.
+- All 976 unique cook warnings are the same message: DieselPunk assets "saved
+  with empty engine version". Nothing else warned. Resaving that content in 5.9
+  would clear them; not done.
+- Startup check: the staged `cnzoi-Win64-Shipping.exe` ran for 60 s with
+  `-nullrhi -unattended` without exiting and wrote no crash report. Shipping
+  writes no log, so this shows only that startup does not crash; it does not
+  show that the simulation or the policy ran.
+- Still not run on 5.9: 16-agent Simulate PIE smoke, rendered 1,024-Mass run and
+  HUD. Performance numbers remain the 5.8 ones.
+
 ## 2026-12-20 - Legacy encoders are bit-identical to the pre-refactor code
 
 - Added `Source/cnzoi/Tests/PCSPLegacyEncoderInvarianceTests.cpp`
