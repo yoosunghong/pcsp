@@ -70,16 +70,28 @@ Movement is an execution detail, not a policy action. The policy should output s
       built. `pcsp.TrajectoryLogObservations 0` restores the earlier rows.
       Checked on four headless sessions with
       `research/scripts/check_ue_logged_observations.py`.
-- [ ] Add the city observation mode behind a console variable defaulting to
-      legacy, then compare legacy and candidate on one recorded city state.
+- [x] Add the city observation mode behind a console variable defaulting to
+      legacy, then compare legacy and candidate on recorded city states
+      (2026-12-20). `pcsp.ObservationMode 1` sends the candidate `v3_city_1`
+      vector on both the Mass and the Actor path; 0 (default) is unchanged.
+      Design decisions, made here because the improvement-plan source is not in
+      the repo, are listed in `docs/contracts/observation-contract.md`.
+      `pcsp.TrajectoryLogObservations 2` logs both encodings of one state.
+      Headless comparison (20 s, seed 17): every `v3_city_1` row is inside the
+      v3 training support, every legacy row is outside it; top-1 changes in
+      28-56% of rows. Known weakness: slot 19 is 0.75 in every city row.
+      No behaviour run, no retraining; the candidate is not adopted.
 - [x] Replace the README link to the untracked `PORTFOLIO.md`; record the three
       quoted measurements with conditions in
       `docs/validation/measurement-provenance.md`.
 - [ ] Recover the raw all-Mass and matched-scaling sessions and track summary
       CSV, hardware, build, command and hashes.
 
-No research API contract, observation schema, action ontology or export format
-changed. `research/PLAN.md` carries the matching entry.
+The research API contract, v3 observation schema, action ontology, export
+format and checkpoints are unchanged, and the default runtime observation is
+unchanged. `v3_city_1` is a UE-side candidate encoding, off by default; sessions
+run with it are not comparable with legacy sessions. `research/PLAN.md` carries
+the matching entry.
 
 ### Packaged Shipping presentation repair (2026-09-06)
 

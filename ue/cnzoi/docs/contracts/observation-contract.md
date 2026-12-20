@@ -1,6 +1,6 @@
 # Observation contract tests (UE side)
 
-Status: 2026-12-20. **Built and run on UE 5.9.0 (CL 61469031).** All six tests
+Status: 2026-12-20. **Built and run on UE 5.9.0 (CL 61469031).** All eight tests
 pass, and the UE dump equals the Python transcription exactly (max abs
 difference 0 over 76 rows). Extracting the legacy encoders left their
 arithmetic bit-identical to the pre-refactor inline code; no session was
@@ -17,12 +17,14 @@ Specification, scenes and current numbers:
 | `Source/cnzoi/PCSP/Private/Inference/PCSPObservationContract.cpp` | Implementation and fixture loader |
 | `Source/cnzoi/Tests/PCSPObservationContractTests.cpp` | Automation tests and scene adapters |
 | `Source/cnzoi/Tests/PCSPNNELogitsTests.cpp` | UE NNE logits against the stored ONNX logits |
+| `Source/cnzoi/Tests/PCSPCityObservationTests.cpp` | Candidate city encoder `v3_city_1` |
 
 | Encoder | What it is |
 | --- | --- |
 | `BuildReferenceObservation` | v3-base contract, mirrored from `MiniInzoiV3Env._make_obs` |
 | `BuildLegacyMassObservation` | What `UPCSPMassSimulationProcessor` sends. The processor now calls this function |
 | `BuildLegacyActorObservation` | What `UPCSPObservationComponent::BuildObservation` sends. The component now calls this function |
+| `BuildCityObservation` | Candidate `v3_city_1`, sent by both paths only under `pcsp.ObservationMode 1` |
 
 Moving the two legacy layouts into pure functions is meant to be
 behaviour-preserving: the processor and component still gather the same world
@@ -48,6 +50,10 @@ frame) has only been checked by reading the diff.
 | `PCSP.ObservationContract.LegacyEncodersMatchPreRefactor` | The inline encoder arithmetic from `98d26bc^`, kept in the test with its original operand types, gives the same 33 floats bit for bit as `BuildLegacyMassObservation` / `BuildLegacyActorObservation` over every category × action × run length, edge values (negative, ±Inf, NaN, out-of-range) and 200,000 seeded random inputs per path. Also fails if the inputs did not move every slot the encoder writes. Measured 2026-12-20: 0 differences in 267,680 Mass and 202,362 Actor cases |
 
 | `PCSP.ObservationContract.LoggedObservationRoundTrips` | The `"obs_mode"`/`"obs"` fields written to the trajectory logs parse as JSON and read back to the same float32 values, non-finite values become `null`, a decision row without an observation is byte-identical to the earlier format, and `pcsp.TrajectoryLogObservations` gates recording |
+
+| `PCSP.ObservationContract.CityModeMatchesReferenceOnV3Scenes` | The 76 fixture rows, handed to `BuildCityObservation` the way the runtime would (cell centres, mid-hour, zones for the eight objects plus unmapped zones on top of the agent), give the v3 reference vector bit for bit |
+
+| `PCSP.ObservationContract.CityModeStaysOnV3Support` | 200,000 seeded random city states, including NaN/Inf and out-of-range inputs, 0-3 neighbours and missing raw actions, produce only values v3 training can produce per slot; also pins the quantisers, the zone table, the district frame, padding, the raw repeat counter, `pcsp.ObservationMode` and the alternate log fields |
 
 The fifth test stands in for the planned session replay, which was not possible
 (no recorded observation vectors and no pre-refactor binary). It was checked for
@@ -93,22 +99,71 @@ shipped city does not guarantee it.
 
 ## Mode switch
 
-There is none yet. Both runtime paths send the legacy vector, exactly as before.
-`BuildReferenceObservation` is callable but nothing in the runtime calls it,
-because the city has no 4-agent scene to feed it: the zone ↔ object table, the
-choice of three neighbours, and raw-action retention through the async result
-path are undecided. Adding a console variable before those exist would only
-create a switch with nothing behind it.
+`pcsp.ObservationMode` (default 0). 0 sends the legacy vectors exactly as before.
+1 sends the candidate `v3_city_1` on both the Mass and the Actor path. Rows are
+tagged `"obs_mode":"v3_city_1"`. The candidate is **not adopted**: it has logit
+comparisons and completed headless runs behind it, no behaviour evaluation.
 
-Next, in order:
+### `v3_city_1`
 
-1. Done 2026-12-20: built, three tests pass, transcription equals the dump.
-2. Done 2026-12-20: the raw model index is kept next to the UE action in
-   `FPCSPMassIntentFragment`, `FPCSPMassHistoryFragment` and the HUD snapshot
-   (`FPCSPAsyncInferenceResult::PolicyActionIndex` already carried it). It is
-   stored only; no encoder reads it, so slots 20–21 and 24–32 are unchanged.
-   Covered by `PCSP.Mass.HudHistoryRing`.
-3. Decide the city mapping and add it as a versioned observation mode behind a
-   console variable that defaults to legacy.
-4. Replay one recorded city state through legacy and candidate modes and compare
-   per-slot range violations, zero rates and logits before any behaviour run.
+The city state is turned into the 4-agent v3 scene "self plus the three nearest
+agents" and written with the v3 slot meanings. Every slot is quantised to a
+value v3 training can produce.
+
+| Slots | v3 meaning | `v3_city_1` source |
+| --- | --- | --- |
+| 0-1 | cell / 5 | position in the district frame (bounding box of zone locations) -> 6x6 cell / 5 |
+| 2 | hour / 23 | 600 s day -> hour 0..23 / 23 |
+| 3-10 | needs | needs clamped to [0,1] |
+| 11-18 | one-hot of the Manhattan-nearest object | Manhattan-nearest zone whose category maps to a v3 object; lower object index on a tie; all-zero only if the map has no such zone |
+| 19 | nearby agents / 4 | how many of the three neighbours are within one cell (Chebyshev) / 4 |
+| 20-21 | flags on own previous raw action | raw model index of the previous decision (6, 7, 14 social; 7 respond) |
+| 22-23 | repeat / 6, novelty / 20 | run of equal raw indices, capped at 6 and 20 |
+| 24-32 | other three agents: cell / 5, cell / 5, raw action / 19 | the three nearest agents in stable order |
+
+Decisions behind the table. The improvement-plan source that was meant to settle
+them is not in the repo, so these are the candidate's choices, open to change:
+
+- **Zone table.** Rest=bed, Eat=kitchen, Exercise=gym, Study=library, Work=desk,
+  Leisure=sofa, Hygiene=bathroom, Observe=park (`ObjectCategory`). Social, Shop
+  and Idle zones have no v3 object and are skipped when looking for the nearest.
+- **Neighbours.** The three nearest agents by 2D distance, no distance
+  threshold, ties to the lower stable id. Written in stable order (Mass: stable
+  index; Actor: actor name), because v3 lists the other agents by index. Fewer
+  than three: the rest are written as an agent at cell (0,0) with action 0.
+- **No raw action** (first decision, needs fallback, BTOnly): written as 0,
+  v3's initial last action. The raw repeat counter follows the v3 rule,
+  including comparing the first decision with action 0.
+- **Time.** Hour of the existing 600 s day; the day length is not changed.
+- **Async inference.** Unchanged: the vector is built when the request is
+  queued. Its age at apply time is `t - obs_t` in the Mass rows.
+
+Limits found so far (headless, 20 s, seed 17, `Map_PCSPDistrict_Portfolio_Visual`):
+
+- Slot 19 is 0.75 in all 622 city-encoded rows. With a crowd, the three nearest
+  agents are always within one cell, so the slot is constant.
+- The values are on the v3 support slot by slot. The joint distribution is not:
+  v3 has four agents and eight fixed objects.
+- In mode 1 each Mass decision scans the whole population for its neighbours.
+  The cost was not measured.
+
+### Comparing the two encodings
+
+`pcsp.TrajectoryLogObservations 2` adds `"obs_alt_mode"` / `"obs_alt"` to each
+decision row: the same state through the encoder that was not selected.
+
+```powershell
+conda run -n pcsp python tools/run_evaluation.py --axis execution --counts 64 --seeds 17 --seconds 20 --null-rhi --timeout 500 --cvar pcsp.TrajectoryLogObservations=2
+```
+
+Then, from `research/`:
+
+```powershell
+conda run -n pcsp python scripts/compare_ue_observation_modes.py <session dir> --out results/obs_contract/obs_mode_comparison.json
+```
+
+Results of 2026-12-20 are in `DONE.md` and
+`research/results/obs_contract/obs_mode_comparison_{legacy,city}_run.json`.
+
+Next: a rendered behaviour run per mode (zone usage, need outcomes, failures),
+then the decision on adopting the candidate and on retraining.

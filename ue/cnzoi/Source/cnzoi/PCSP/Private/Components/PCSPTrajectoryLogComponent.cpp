@@ -222,20 +222,23 @@ void UPCSPTrajectoryLogComponent::RecordDecision(EPCSPActionType Action, float U
 
 void UPCSPTrajectoryLogComponent::RecordDecisionWithLogits(EPCSPActionType Action,
 	float UrgencyScore, TArrayView<const float> Logits, double InferenceMicros,
-	TConstArrayView<float> Observation, const TCHAR* ObsMode)
+	TConstArrayView<float> Observation, const TCHAR* ObsMode,
+	TConstArrayView<float> AltObservation, const TCHAR* AltObsMode)
 {
 	const bool bIncludeLogits =
 		UPCSPPolicySubsystem::GetPolicyMode() != EPCSPPolicyMode::BTOnly;
 	const bool bIncludeObservation = PCSPObservationContract::ShouldLogObservations();
 	const FString Extra = BuildDecisionExtraFields(Logits, bIncludeLogits, InferenceMicros,
-		bIncludeObservation ? Observation : TConstArrayView<float>(), ObsMode);
+		bIncludeObservation ? Observation : TConstArrayView<float>(), ObsMode,
+		bIncludeObservation ? AltObservation : TConstArrayView<float>(), AltObsMode);
 	EmitEvent(EPCSPTrajectoryEvent::Decision, Action, FGameplayTag(), 0.f,
 	          EPCSPAffordanceCategory::None, UrgencyScore, Extra);
 }
 
 FString UPCSPTrajectoryLogComponent::BuildDecisionExtraFields(TConstArrayView<float> Logits,
 	const bool bIncludeLogits, const double InferenceMicros,
-	TConstArrayView<float> Observation, const TCHAR* ObsMode)
+	TConstArrayView<float> Observation, const TCHAR* ObsMode,
+	TConstArrayView<float> AltObservation, const TCHAR* AltObsMode)
 {
 	FString Extra;
 	if (Logits.Num() > 0 && bIncludeLogits)
@@ -262,6 +265,11 @@ FString UPCSPTrajectoryLogComponent::BuildDecisionExtraFields(TConstArrayView<fl
 	{
 		if (!Extra.IsEmpty()) { Extra += TEXT(","); }
 		PCSPObservationContract::AppendObservationLogFields(Extra, Observation, ObsMode);
+		if (AltObservation.Num() > 0 && AltObsMode != nullptr)
+		{
+			Extra += TEXT(",");
+			PCSPObservationContract::AppendObservationLogFields(Extra, AltObservation, AltObsMode, true);
+		}
 	}
 	return Extra;
 }

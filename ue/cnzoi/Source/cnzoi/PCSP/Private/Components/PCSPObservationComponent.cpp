@@ -71,12 +71,29 @@ const TArray<float>& UPCSPObservationComponent::BuildObservation()
 		}
 	}
 
+	const bool bCityMode = PCSPObservationContract::GetObservationMode()
+		== PCSPObservationContract::EObservationMode::City;
+	const bool bBuildAlternate = PCSPObservationContract::ShouldLogObservations()
+		&& PCSPObservationContract::ShouldLogAlternateObservation();
+	const bool bNeedCityState = bCityMode || bBuildAlternate;
+	TArray<PCSPObservationContract::FCityZone> CityZones;
+
 	// [11:19] category of the first zone whose box the agent overlaps
 	if (Owner && World)
 	{
 		UPCSPAffordanceSubsystem* Sub = World->GetSubsystem<UPCSPAffordanceSubsystem>();
 		if (Sub)
 		{
+			if (bNeedCityState)
+			{
+				for (const TWeakObjectPtr<APCSPAffordanceZone>& Weak : Sub->GetAllZones())
+				{
+					if (const APCSPAffordanceZone* Zone = Weak.Get())
+					{
+						CityZones.Add({Zone->Category, FVector2D(Zone->GetActorLocation())});
+					}
+				}
+			}
 			for (const TWeakObjectPtr<APCSPAffordanceZone>& Weak : Sub->GetAllZones())
 			{
 				APCSPAffordanceZone* Zone = Weak.Get();
@@ -103,8 +120,8 @@ const TArray<float>& UPCSPObservationComponent::BuildObservation()
 
 	// [24:33] 3 nearest neighbours.
 	// Collect all PCSP characters in the world, sort by distance, take closest 3.
+	TArray<AActor*> Others;
 	{
-		TArray<AActor*> Others;
 		bool bUsedAsyncResult = false;
 		if (Owner && World && UPCSPSpatialQuerySubsystem::IsAsyncEnabled())
 		{
@@ -134,6 +151,82 @@ const TArray<float>& UPCSPObservationComponent::BuildObservation()
 		}
 	}
 
-	PCSPObservationContract::BuildLegacyActorObservation(Inputs, LastObservation);
+	LastAlternateObservation.Reset();
+	LastAlternateObsMode = nullptr;
+	if (!bNeedCityState)
+	{
+		PCSPObservationContract::BuildLegacyActorObservation(Inputs, LastObservation);
+		LastObsMode = PCSPObservationContract::LegacyActorObsMode;
+		return LastObservation;
+	}
+
+	// Candidate `v3_city_1`: the same world state as a self-plus-three-nearest v3
+	// scene in the district frame the zones span.
+	PCSPObservationContract::FCityInputs City;
+	{
+		using namespace PCSPObservationContract;
+		FCityFrame Frame;
+		Frame.BuildFromZones(CityZones);
+		const FVector2D Location2D(Inputs.Location);
+		City.UnitPosition = Frame.ToUnit(Location2D);
+		City.TimeSeconds = Inputs.TimeSeconds;
+		for (int32 Index = 0; Index < NumNeeds; ++Index)
+		{
+			City.Needs[Index] = Inputs.bHasNeeds ? Inputs.Needs[Index] : 1.f;
+		}
+		City.NearestObject = NearestCityObject(Location2D, CityZones);
+		City.LastRawAction = LastRawAction;
+		City.RawRepeatRun = RawRepeatRun;
+
+		// The three nearest PCSP agents (Others is nearest first), then ordered by
+		// name: Actor agents have no numeric index, and v3 orders agents by index.
+		TArray<const AActor*, TInlineAllocator<CityNeighborCount>> Nearest;
+		for (const AActor* Other : Others)
+		{
+			if (Nearest.Num() >= CityNeighborCount) { break; }
+			if (Other && Other->FindComponentByClass<UPCSPObservationComponent>())
+			{
+				Nearest.Add(Other);
+			}
+		}
+		Nearest.Sort([](const AActor& A, const AActor& B)
+		{
+			return A.GetFName().LexicalLess(B.GetFName());
+		});
+		for (const AActor* Other : Nearest)
+		{
+			FCityNeighbor& Neighbor = City.Neighbors.AddDefaulted_GetRef();
+			Neighbor.UnitPosition = Frame.ToUnit(FVector2D(Other->GetActorLocation()));
+			Neighbor.LastRawAction =
+				Other->FindComponentByClass<UPCSPObservationComponent>()->GetLastRawAction();
+		}
+	}
+
+	if (bCityMode)
+	{
+		PCSPObservationContract::BuildCityObservation(City, LastObservation);
+		LastObsMode = PCSPObservationContract::CityObsMode;
+		if (bBuildAlternate)
+		{
+			PCSPObservationContract::BuildLegacyActorObservation(Inputs, LastAlternateObservation);
+			LastAlternateObsMode = PCSPObservationContract::LegacyActorObsMode;
+		}
+	}
+	else
+	{
+		PCSPObservationContract::BuildLegacyActorObservation(Inputs, LastObservation);
+		LastObsMode = PCSPObservationContract::LegacyActorObsMode;
+		PCSPObservationContract::BuildCityObservation(City, LastAlternateObservation);
+		LastAlternateObsMode = PCSPObservationContract::CityObsMode;
+	}
 	return LastObservation;
+}
+
+void UPCSPObservationComponent::NotePolicyDecision(const int32 RawActionIndex)
+{
+	const int32 Previous = PCSPObservationContract::CityRawAction(LastRawAction);
+	const int32 Current = PCSPObservationContract::CityRawAction(RawActionIndex);
+	RawRepeatRun = Previous == Current
+		? FMath::Min(RawRepeatRun + 1, PCSPObservationContract::MaxNovelSteps) : 0;
+	LastRawAction = RawActionIndex;
 }

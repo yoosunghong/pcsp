@@ -2,6 +2,68 @@
 
 Use this file to record completed UE5 work, important implementation decisions, generated artifact paths, failed attempts, and follow-up requirements.
 
+## 2026-12-20 - Candidate city observation mode `v3_city_1`
+
+- `pcsp.ObservationMode` (default 0 = legacy). 1 sends the candidate vector
+  `v3_city_1` on both paths. Encoder: `PCSPObservationContract::BuildCityObservation`.
+  The default runtime observation is unchanged (the legacy bit-comparison test
+  still passes).
+- The improvement-plan source with the intended design is not in the repo, so
+  the four open decisions were made here and are recorded as a candidate, not a
+  final contract:
+  - Scene: self plus the three nearest agents, written in stable order (Mass:
+    stable index; Actor: actor name), as v3 orders its four agents by index.
+    Missing neighbours are written as an agent at cell (0,0) with action 0.
+  - Zones to v3 objects: Rest=bed, Eat=kitchen, Exercise=gym, Study=library,
+    Work=desk, Leisure=sofa, Hygiene=bathroom, Observe=park. Social, Shop and
+    Idle zones have no v3 object and are ignored. Slots 11-18 are the one-hot
+    of the Manhattan-nearest mapped zone (v3 semantics), not the current zone.
+  - Quantisation: position to the 6x6 grid of the district frame (zone bounding
+    box), time to hour 0..23 of the 600 s day, counters to their v3 caps.
+  - Slots 20-21 and 24-32 read the raw model index kept since the earlier step.
+    No model index (first decision, needs fallback, BTOnly) is written as v3's
+    initial action 0. Mass keeps a raw repeat counter
+    (`FPCSPMassHistoryFragment::RawRepeatRun`); the Actor component keeps its own.
+  - Async inference: unchanged. The vector is built at request time and its age
+    is visible as `t - obs_t`.
+- Tests (`PCSP.*` 17/17): `CityModeMatchesReferenceOnV3Scenes` (the 76 fixture
+  rows through the city encoder equal the v3 reference bit for bit) and
+  `CityModeStaysOnV3Support` (200,000 random city states incl. NaN/Inf and
+  out-of-range inputs all stay on the v3 support; quantisers, zone table,
+  frame, padding, raw repeat counter, mode variable).
+- `pcsp.TrajectoryLogObservations 2` writes the same state through the encoder
+  that was not selected (`"obs_alt_mode"`, `"obs_alt"`).
+  `tools/run_evaluation.py --cvar NAME=VALUE` sets console variables.
+- Six headless functional sessions (`-nullrhi`, 20 s, seed 17, city map), all
+  with both encodings logged. `check_ue_logged_observations.py`: ok, 0 of 385
+  city-mode rows off the v3 support, Actor logits replay within 5.0e-5
+  (`research/results/obs_contract/logged_obs_check_ue_city_mode.json`).
+  `compare_ue_observation_modes.py`
+  (`research/results/obs_contract/obs_mode_comparison_{legacy,city}_run.json`):
+
+  | Run driven by | Tier | Rows | Legacy rows off v3 support | City rows off | Top-1 changed | Mean abs logit delta |
+  | --- | --- | ---: | ---: | ---: | ---: | ---: |
+  | legacy | Mass 64 | 79 | 79 | 0 | 38 (48%) | 1.06 |
+  | legacy | Actor 64 | 158 | 158 | 0 | 58 (37%) | 1.43 |
+  | v3_city_1 | Mass 64 + 1,024 sync/async | 206 | 206 | 0 | 115 (56%) | 1.14 |
+  | v3_city_1 | Actor 64 | 179 | 179 | 0 | 51 (28%) | 1.36 |
+
+  "Top-1 changed" is the same state and persona through both encodings.
+- What the comparison shows about the candidate, beyond being on-support:
+  - Slot 19 is 0.75 in every one of the 622 city-encoded rows: the three
+    nearest agents are always within one 6x6 cell (under 100 m). The slot
+    carries no information in this encoding.
+  - Slot 2 is hour 0 in over 90% of rows only because the runs are 20 s long.
+  - The legacy argmax includes raw move actions (16-19) in 7-16 rows per group;
+    the city encoding gives them in 0-1 rows.
+- Not shown: behaviour. These are logit comparisons on recorded states plus
+  20 s headless runs that completed. No rendered run, no zone-usage or need
+  outcome comparison, no retraining. The slot values are ones v3 can produce,
+  but v3 never saw a crowd or more than eight objects, so the joint
+  distribution still differs. The candidate is not adopted.
+- Cost: in mode 1 each Mass decision scans the whole population for its three
+  neighbours (linear). Not measured.
+
 ## 2026-12-20 - Trajectory logs record the policy observation
 
 - Decision rows now carry the vector the policy was given. Actor

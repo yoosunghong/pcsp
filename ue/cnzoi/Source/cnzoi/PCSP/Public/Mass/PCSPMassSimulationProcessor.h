@@ -45,6 +45,11 @@ private:
 	{
 		TArray<float> Observation;
 		float BuildTime = 0.f;
+		/** Encoder that built Observation; nullptr means nothing to record. */
+		const TCHAR* ObsMode = nullptr;
+		/** Same state through the other encoder, only with pcsp.TrajectoryLogObservations 2. */
+		TArray<float> AltObservation;
+		const TCHAR* AltObsMode = nullptr;
 	};
 	TMap<int32, FPendingSampleObservation> PendingSampleObservations;
 	TArray<FString> PendingRouteAuditLines;

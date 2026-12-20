@@ -66,7 +66,9 @@ public:
 	                              TArrayView<const float> Logits,
 	                              double InferenceMicros = -1.0,
 	                              TConstArrayView<float> Observation = TConstArrayView<float>(),
-	                              const TCHAR* ObsMode = nullptr);
+	                              const TCHAR* ObsMode = nullptr,
+	                              TConstArrayView<float> AltObservation = TConstArrayView<float>(),
+	                              const TCHAR* AltObsMode = nullptr);
 
 	/**
 	 * Extra JSON fields of a decision row (no surrounding commas or braces):
@@ -76,7 +78,9 @@ public:
 	static FString BuildDecisionExtraFields(TConstArrayView<float> Logits, bool bIncludeLogits,
 	                                        double InferenceMicros,
 	                                        TConstArrayView<float> Observation,
-	                                        const TCHAR* ObsMode);
+	                                        const TCHAR* ObsMode,
+	                                        TConstArrayView<float> AltObservation = TConstArrayView<float>(),
+	                                        const TCHAR* AltObsMode = nullptr);
 
 	UFUNCTION(BlueprintCallable, Category="PCSP|Trajectory")
 	void RecordInteractionComplete(EPCSPActionType Action, FGameplayTag Affordance,

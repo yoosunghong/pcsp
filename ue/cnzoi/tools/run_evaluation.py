@@ -32,6 +32,8 @@ def main():
     parser.add_argument("--offscreen", action="store_true")
     parser.add_argument("--null-rhi", action="store_true", help="Functional smoke only, never performance evidence")
     parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--cvar", action="append", default=[], metavar="NAME=VALUE",
+                        help="Console variable set at startup, e.g. pcsp.ObservationMode=1 (repeatable)")
     args = parser.parse_args()
     if not 2 <= args.seconds <= 600 or not 1 <= args.warmup <= 120:
         parser.error("seconds must be 2..600 and warmup 1..120")
@@ -43,6 +45,9 @@ def main():
     cases = list(matrix(axes, args.seeds, args.counts))
     suite = project / "Saved/PCSP/Evaluation" / ("suite_" + uuid.uuid4().hex)
     manifest = []
+    if any("=" not in item or "," in item for item in args.cvar):
+        parser.error("--cvar takes NAME=VALUE without commas")
+    exec_cmds = ["r.VSync 0", "t.MaxFPS 0"] + [item.replace("=", " ", 1) for item in args.cvar]
     if not args.dry_run:
         suite.mkdir(parents=True)
     for index, (axis, variant, count, seed) in enumerate(cases):
@@ -51,7 +56,7 @@ def main():
                    "-windowed", f"-ResX={width}", f"-ResY={height}", f"-PCSP_EvalAxis={axis}",
                    f"-PCSP_EvalVariant={variant}", f"-PCSP_EvalCount={count}", f"-PCSP_EvalSeed={seed}",
                    f"-PCSP_EvalSeconds={args.seconds}", f"-PCSP_EvalWarmup={args.warmup}",
-                   f"-PCSP_EvalSeries={series}", "-PCSP_EvalAutoQuit", "-ExecCmds=r.VSync 0,t.MaxFPS 0",
+                   f"-PCSP_EvalSeries={series}", "-PCSP_EvalAutoQuit", "-ExecCmds=" + ",".join(exec_cmds),
                    f"-abslog={suite / (str(index) + '.log')}"]
         if args.offscreen:
             command.append("-RenderOffscreen")
@@ -60,7 +65,7 @@ def main():
         if axis == 2 and variant == 0:
             command.append("-PCSP_EvalReplay")
         entry = dict(axis=axis, variant=variant, count=count, seed=seed, command=command,
-                     functional_only=args.null_rhi, series=series)
+                     functional_only=args.null_rhi, series=series, cvars=args.cvar)
         print(json.dumps(entry), flush=True)
         if args.dry_run:
             continue

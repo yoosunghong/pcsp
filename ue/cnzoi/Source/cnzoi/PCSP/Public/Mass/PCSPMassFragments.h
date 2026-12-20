@@ -89,6 +89,13 @@ struct FPCSPMassHistoryFragment : public FMassFragment
 	uint8 WriteIndex = 0;
 	/** Consecutive repeats of the newest action, feeding obs[22:24]. */
 	uint8 RepeatRun = 0;
+	/**
+	 * v3 repeat counter over RAW indices, for the `v3_city_1` observation: +1 when
+	 * a decision's raw index equals the previous one, else 0. As in v3 the first
+	 * decision is compared with action 0, and a decision without a model index
+	 * counts as 0. Not read by the legacy encoder.
+	 */
+	uint8 RawRepeatRun = 0;
 	/** Monotonic decision count; seeds this agent's softmax draws. */
 	uint32 DecisionCount = 0;
 
@@ -116,6 +123,11 @@ struct FPCSPMassHistoryFragment : public FMassFragment
 			&& Actions[(WriteIndex + Capacity - 1) % Capacity] == Action;
 		RepeatRun = bRepeat
 			? static_cast<uint8>(FMath::Min<int32>(RepeatRun + 1, MaxRepeatRun)) : 0;
+
+		const int32 PreviousRaw = FMath::Max(0, LatestRawActionIndex());
+		const int32 PackedRaw = FMath::Max<int32>(0, PackRawActionIndex(RawActionIndex));
+		RawRepeatRun = PreviousRaw == PackedRaw
+			? static_cast<uint8>(FMath::Min<int32>(RawRepeatRun + 1, MaxRepeatRun)) : 0;
 
 		++DecisionCount;
 		Actions[WriteIndex] = Action;

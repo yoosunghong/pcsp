@@ -43,13 +43,25 @@
             new logs unchanged. `scripts/check_ue_logged_observations.py`
             verifies a session; result in
             `results/obs_contract/logged_obs_check_ue.json`.
-      - [ ] City mapping as a new versioned observation mode (zone/object table,
-            neighbour choice, raw-action retention).
-      Contract status: observation schema, action ontology, export format and
-      checkpoints are **unchanged**; no retraining is required by this step.
-      The runtime still sends the legacy vectors. Results from before and after
-      this step are comparable. A city observation mode that changes slot
-      meaning will need a new observation version and a retraining decision.
+      - [x] City mapping as a versioned candidate mode `v3_city_1`
+            (2026-12-20, UE `pcsp.ObservationMode 1`, default 0 = legacy).
+            Self plus the three nearest agents written with v3 slot meanings,
+            every slot quantised to a value v3 training can produce; on the 76
+            fixture rows it equals the v3 reference bit for bit.
+            `scripts/compare_ue_observation_modes.py` compares both encodings
+            of the same UE states
+            (`results/obs_contract/obs_mode_comparison_*.json`): all 622
+            `v3_city_1` rows on the v3 support, all legacy rows off it, top-1
+            changed in 28-56% of rows. Slot 19 is constant (0.75) in the city.
+      - [ ] Decide whether `v3_city_1` is adopted: needs a rendered behaviour
+            run per mode, and a decision on retraining with city-like scenes
+            (crowd size, many zones), since only the marginal support matches.
+      Contract status: v3 observation schema, action ontology, export format and
+      checkpoints are **unchanged**; no retraining was done. The default runtime
+      still sends the legacy vectors, so results from before and after this
+      step are comparable. A session run with `pcsp.ObservationMode 1` carries
+      `"obs_mode":"v3_city_1"` in its rows and must not be pooled with legacy
+      sessions.
 
 - [x] Separate UE portfolio evaluation into persona effects, whole execution
       stacks, and inference scheduling / fixed-input replay (2026-09-05).
