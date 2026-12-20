@@ -1,9 +1,25 @@
-# 다음 작업 인계 (2026-12-20 기준)
+# 다음 작업 인계 (2026-12-21 기준)
 
 개선 계획 P0를 이어서 진행할 사람(또는 에이전트)을 위한 문서다. 완료 내역의
 근거는 `DONE.md`의 2026-12-20 항목에, 체크리스트는 `PLAN.md`의 "Improvement plan
 P0" 블록에 있다. 이 문서는 그 둘에 없는 것, 즉 **남은 일을 시작하는 데 필요한
 조건과 순서**만 적는다.
+
+## 다음 세션은 여기서 시작
+
+- **저장소 상태.** P0 작업 전체(5.9 전환, 계약 테스트, 관측 기록, 후보 도시
+  관측 모드)가 PR yoosunghong/pcsp#9로 `main`에 병합됐다(병합 커밋 `ad4e7bf`,
+  2026-12-20). 이전 브랜치 `improvement/ue59-upgrade-p0-build`는 끝났으니 쓰지
+  않는다. 새 작업은 `main`에서 새 브랜치를 만들어 한다.
+- **할 일은 하나다.** 아래 "남은 작업"의 5번, 후보 `v3_city_1`을 채택할지
+  결정하는 것. 1–4번은 끝났고 기록으로만 남겨 둔다.
+- **첫 단계는 헤드리스로 가능하다.** 5-1(슬롯 19 재정의 검토)과 5-2(이웃 탐색
+  비용 측정)는 렌더링 창 없이 할 수 있다. 5-3(모드별 행동 비교)부터는 렌더링
+  실행이 필요하다.
+- **읽을 순서.** 이 문서 → `docs/contracts/observation-contract.md`의
+  "Mode switch"(슬롯 표, 결정 목록) → `DONE.md`의 "Candidate city observation
+  mode `v3_city_1`" 항목(결과 표, 한계).
+- **작업 방식.** 커밋, 푸시, PR 본문 갱신은 요청받았을 때만 한다.
 
 ## 현재 상태
 
@@ -16,8 +32,8 @@ P0" 블록에 있다. 이 문서는 그 둘에 없는 것, 즉 **남은 일을 �
 | 레거시 인코더 차이 | Actor 23/33 슬롯, Mass 19/33 슬롯. UE 실측으로 확정 |
 | UE NNE 로짓 | 저장된 ONNX 로짓과 오차 0 (동기, 페르소나 0, 배치 정순·역순) |
 | 레거시 인코더 불변 | 리팩터 전 인라인 식과 비트 차이 0 (Mass 267,680건, Actor 202,362건) |
-| 관측 기록 | 궤적 로그에 `obs`·`obs_mode` 기록됨. 헤드리스 세션 4개로 검증 |
-| 원시 모델 인덱스 | Mass 의도·히스토리·HUD 스냅샷에 저장됨. 아직 읽는 코드 없음 |
+| 관측 기록 | 궤적 로그에 `obs`·`obs_mode` 기록됨. 헤드리스 세션 10개로 검증 |
+| 원시 모델 인덱스 | Mass 의도·히스토리·HUD 스냅샷에 저장됨. `v3_city_1`만 읽는다(레거시 인코더는 읽지 않음) |
 | 도시 관측 모드 | 후보 `v3_city_1` 구현됨 (`pcsp.ObservationMode 1`). **채택 전**: 로짓 비교만 했다 |
 | 런타임 관측 | **기본값 변경 없음.** 두 경로 모두 레거시 벡터를 보낸다 |
 
@@ -84,13 +100,72 @@ P0" 블록에 있다. 이 문서는 그 둘에 없는 것, 즉 **남은 일을 �
 
 ### 5. 후보 채택 여부 결정 — **남은 일**
 
-- 모드별 렌더링 행동 실행(구역 이용, 니즈 결과, 실패율)을 비교한다. 지금까지는
-  로짓 비교와 20초 헤드리스 실행 완료뿐이다.
-- 슬롯 19 정의를 바꿀지(예: 반경 기준 인원), 재학습할지 결정한다. 슬롯별 값
-  범위만 맞고 결합 분포는 v3와 다르다(v3는 4명·오브젝트 8개).
-- 모드 1에서 Mass 결정마다 전체 인구를 선형 탐색한다. 비용을 측정하지 않았다.
-- 채택한다면 `research/PLAN.md`의 계약 상태와 관측 버전 문구를 고친다.
-- 모드 1 세션은 행에 `"obs_mode":"v3_city_1"`이 찍힌다. 레거시 세션과 합치지 않는다.
+지금까지 아는 것은 "두 인코딩이 정책에 다른 입력을 주고 다른 선택을 낳는다"
+까지다. 어느 쪽 행동이 더 나은지는 모른다. 아래 순서를 권한다.
+
+**5-1. 슬롯 19를 어떻게 할지 정한다 (헤드리스 가능).**
+슬롯 19는 "최근접 3명 중 체비쇼프 1셀 이내 인원 / 4"인데, 도시 인코딩 622행
+전부에서 0.75다. 한 셀이 프레임 한 변의 1/6(도시 맵에서 100 m 미만)이라 군중
+속에서는 항상 3명이 다 들어온다. 선택지:
+
+- 그대로 둔다(v3에서도 4명이 모이면 0.75이므로 값 자체는 범위 안이다).
+- "가깝다"의 기준을 셀이 아닌 실제 거리(예: 상호작용 반경)로 바꾼다. 값은
+  여전히 {0, 0.25, 0.5, 0.75} 중 하나라 v3 값 범위는 지켜진다.
+
+바꾼다면 코드는 `PCSPObservationContract.cpp`의 `BuildCityObservation`, 기대값은
+`Tests/PCSPCityObservationTests.cpp`다. 정의가 바뀌면 `v3_city_1` 대신 새 이름
+(`v3_city_2`)을 쓰고 `CityObsMode`, `check_ue_logged_observations.py`의
+`CITY_MODE`, 계약 문서 두 개를 같이 고친다. 주의: v3 장면 76행 테스트는 셀
+중심 좌표로 넘기므로, 거리 기준으로 바꾸면 그 테스트가 여전히 비트 단위로
+같도록 기준을 골라야 한다.
+
+**5-2. 모드 1의 이웃 탐색 비용을 잰다 (헤드리스로는 기능 확인만).**
+`PCSPMassSimulationProcessor.cpp`의 `BuildMassCityObservation`이 결정마다 전체
+인구를 선형 탐색한다. 1,024명에서 결정 프레임 시간을 모드 0과 비교한다.
+`-nullrhi` 수치는 성능 근거로 쓰지 않는다는 규칙이 있으므로, 인용할 수치는
+렌더링 실행에서 잰다. 비용이 크면 격자 버킷으로 바꾼다(결과 벡터는 같아야
+한다. 동률 규칙: 거리 같으면 stable index가 작은 쪽).
+
+**5-3. 모드별 행동을 비교한다 (렌더링 필요).**
+같은 맵·seed·시간으로 모드 0과 모드 1을 각각 돌려 구역 이용 분포, 니즈 결과,
+실패율을 비교한다. 20초 실행은 하루 600초의 0시만 보므로(시간 슬롯이 90% 넘게
+0) 최소 한 하루(600초) 이상 돌린다. 분석은 `research`의
+`analyze_ue_session.py`, `evaluate_ue_behavior_tiers.py`를 쓴다. 모드 1 세션은
+행에 `"obs_mode":"v3_city_1"`이 찍히므로 레거시 세션과 합치지 않는다.
+
+**5-4. 결정하고 기록한다.**
+
+- 채택: `pcsp.ObservationMode` 기본값, `research/PLAN.md`의 계약 상태와 관측
+  버전 문구, 계약 문서 두 개, `LegacyPathsDifferenceIsRecorded` 기대값을 같은
+  커밋에서 고친다. 이전 성능·행동 수치는 레거시 인코딩의 것임을 명시한다.
+- 재학습이 필요하다는 결론이면 research 쪽 작업이다. 슬롯별 값 범위만 맞고
+  결합 분포는 v3와 다르다(v3는 4명·오브젝트 8개)는 점이 근거가 된다.
+- 기각: 후보 코드를 남길지 지울지와 이유를 `DONE.md`에 적는다.
+
+**끝났다고 볼 조건:** `PLAN.md`와 `research/PLAN.md`의 "Decide whether
+`v3_city_1` is adopted" 항목이 근거(세션 ID, 결과 파일)와 함께 닫힌다.
+
+P0 블록에는 이것 말고 열린 항목이 하나 더 있다: 원시 all-Mass·matched-scaling
+세션을 복구해 요약 CSV, 하드웨어, 빌드, 명령, 해시를 추적하는 일. 이번 작업
+범위 밖이라 손대지 않았다.
+
+참고로 아직 만들어 보지 못한 것: 실패한 추론 배치의 행(`policy_action_index
+-1`)은 두 모드 모두에서 한 번도 나오지 않았다.
+
+### 이번 비교에 쓴 세션 (로컬에만 있음)
+
+`Saved/PCSP/Evaluation/<세션 ID>` 아래에 있다. `Saved/`는 커밋하지 않으므로 이
+PC에만 있고, 지워졌으면 아래 "명령"으로 다시 만든다. 요약 JSON은
+`research/results/obs_contract/`에 커밋돼 있다.
+
+| 구동 모드 | 대상 | 세션 ID |
+| --- | --- | --- |
+| 레거시 | Actor 64 | `96499561af8945e9b0e3c37dd75b942e` |
+| 레거시 | Mass 64 | `a659360a670d4e03bc80a1dbc4dd7c3d` |
+| `v3_city_1` | Actor 64 | `2215f93663e44c32b58b443a8835006c` |
+| `v3_city_1` | Mass 64 | `f7fbf59d4c2f4dc681b623d543d3f6d2` |
+| `v3_city_1` | Mass 1,024 동기 | `d796582b97d9405493a0b4d603b2b9ba` |
+| `v3_city_1` | Mass 1,024 비동기 | `62282fc4e02140b1a9bc6b39fe1685c4` |
 
 ## UE 5.9 전환 후 미검증 항목
 
@@ -125,6 +200,16 @@ conda run -n pcsp python tools/run_evaluation.py --axis execution --counts 64 --
 conda run -n pcsp python tools/run_evaluation.py --axis execution --counts 64 --seeds 17 --seconds 20 --null-rhi --timeout 500 --cvar pcsp.TrajectoryLogObservations=2
 ```
 
+세션 검사와 두 인코딩 비교 (`research`에서, 세션 폴더는 여러 개 줄 수 있다):
+
+```powershell
+conda run -n pcsp python scripts/check_ue_logged_observations.py ../ue/cnzoi/Saved/PCSP/Evaluation/<세션 ID>
+```
+
+```powershell
+conda run -n pcsp python scripts/compare_ue_observation_modes.py ../ue/cnzoi/Saved/PCSP/Evaluation/<세션 ID> --out results/obs_contract/<이름>.json
+```
+
 빌드:
 
 ```powershell
@@ -154,3 +239,11 @@ conda run -n pcsp python scripts/compare_obs_contract_ue.py --transcription --du
 - `tools/run_scaling_sweep.ps1`은 엔진을 `HKLM` 레지스트리와
   `C:\Program Files\Epic Games`에서만 찾는다. 이 PC의 5.9는 `HKCU`의 `Builds`에
   등록돼 있어 찾지 못하므로 `-EnginePath "E:\UE\UE_5.9"`를 넘겨야 한다.
+- `ue/cnzoi/CLAUDE.md`는 NarshaMCP 도구(`mcp__narshamcp__*`)를 우선 쓰라고 하지만
+  지난 세션들에는 그 도구가 연결돼 있지 않았다. 없으면 기본 도구로 작업한다.
+- 이 PC의 `%TEMP%`에 `re.py`라는 파일이 있어, 거기서 Python을 실행하면 표준
+  라이브러리 `re`가 가려진다. 임시 스크립트는 다른 폴더에 두고 실행한다.
+  `conda run`은 표준 입력(heredoc)을 넘기지 않으므로 스크립트는 파일로 만든다.
+- 테스트 결과는 `Saved/Logs/cnzoi.log`에서 확인한다.
+- `compare_ue_observation_modes.py`는 Mass 행을 정책 모드 HybridPCSP로 가정하고
+  재생한다. 다른 정책 모드로 돌린 세션에는 그대로 쓰면 안 된다.
