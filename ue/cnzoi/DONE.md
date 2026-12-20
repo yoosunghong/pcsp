@@ -2,6 +2,29 @@
 
 Use this file to record completed UE5 work, important implementation decisions, generated artifact paths, failed attempts, and follow-up requirements.
 
+## 2026-12-20 - Legacy encoders are bit-identical to the pre-refactor code
+
+- Added `Source/cnzoi/Tests/PCSPLegacyEncoderInvarianceTests.cpp`
+  (`PCSP.ObservationContract.LegacyEncodersMatchPreRefactor`). It keeps the
+  inline encoder arithmetic from `98d26bc^` (Mass processor and Actor
+  observation component) with the original operand types and compares it bit
+  for bit with the extracted `BuildLegacyMassObservation` /
+  `BuildLegacyActorObservation`, filling the input structs the way the callers
+  do now.
+- Result: 0 differing bits in 267,680 Mass cases and 202,362 Actor cases
+  (exhaustive category × action × run length 0..255, presence flags, edge
+  floats including ±Inf and NaN, 200,000 seeded random inputs per path).
+  `PCSP.*` 14/14 pass on UE 5.9, `-nullrhi`.
+- Sensitivity check, run once and reverted: capping the Mass run length at 19
+  and doing the Actor position division in float made the test fail (244,073
+  Mass cases on slot 23; 4,905 Actor cases on slot 0, 1 ULP apart).
+- This replaces the "replay one recorded session" item in `PLAN.md`. Replay was
+  not possible: the trajectory logs hold no observation vectors and no
+  pre-refactor binary exists.
+- Not covered: the world-state gathering that stayed in the callers (zone
+  overlap loop, neighbour sort, `FPCSPMassDistrictFrame::ToUnit`). Those were
+  compared by reading the `98d26bc` diff only.
+
 ## 2026-12-20 - UE 5.9 migration, first build of the observation contract
 
 - Moved the project from UE 5.8 to UE 5.9.0 (CL 61469031, `E:\UE\UE_5.9`):

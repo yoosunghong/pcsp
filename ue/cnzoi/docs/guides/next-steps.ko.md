@@ -11,10 +11,11 @@ P0" 블록에 있다. 이 문서는 그 둘에 없는 것, 즉 **남은 일을 �
 | --- | --- |
 | 엔진 | UE 5.9.0 (CL 61469031), `E:\UE\UE_5.9`. Build Settings V8, include order 5.9 |
 | 에디터 빌드 | `cnzoiEditor Win64 Development` 경고 0 |
-| 자동화 테스트 | `PCSP.*` 13/13 통과 (`-nullrhi`) |
+| 자동화 테스트 | `PCSP.*` 14/14 통과 (`-nullrhi`) |
 | v3 기준 인코더 | Python `_make_obs`와 오차 0 (76행) |
 | 레거시 인코더 차이 | Actor 23/33 슬롯, Mass 19/33 슬롯. UE 실측으로 확정 |
 | UE NNE 로짓 | 저장된 ONNX 로짓과 오차 0 (동기, 페르소나 0, 배치 정순·역순) |
+| 레거시 인코더 불변 | 리팩터 전 인라인 식과 비트 차이 0 (Mass 267,680건, Actor 202,362건) |
 | 원시 모델 인덱스 | Mass 의도·히스토리·HUD 스냅샷에 저장됨. 아직 읽는 코드 없음 |
 | 런타임 관측 | **변경 없음.** 두 경로 모두 레거시 벡터를 보낸다 |
 
@@ -32,22 +33,18 @@ P0" 블록에 있다. 이 문서는 그 둘에 없는 것, 즉 **남은 일을 �
 
 ## 남은 작업 (권장 순서)
 
-### 1. 레거시 벡터 불변 확인 — 계획서 없이 가능
+### 1. 레거시 벡터 불변 확인 — 완료 (2026-12-20)
 
-목표: 인코더를 순수 함수로 뽑아낸 리팩터(커밋 `98d26bc`)가 런타임 벡터를
-바꾸지 않았음을 보인다.
+`PCSP.ObservationContract.LegacyEncodersMatchPreRefactor`가
+`98d26bc^`의 인라인 인코더 식을 원래 피연산자 타입 그대로 담아 두고 현재
+`BuildLegacyMassObservation` / `BuildLegacyActorObservation`과 비트 단위로
+비교한다. 차이 0. `PLAN.md`의 세션 재생 항목은 이 방법으로 대체해 닫았다.
 
-리팩터 전 바이너리가 없으므로 "이전 세션 재생"은 불가능하다. 대신:
+남은 한계: 호출부가 월드 상태를 모으는 부분(구역 겹침 루프, 이웃 정렬,
+`ToUnit`)은 테스트 대상이 아니다. diff를 읽어 확인했을 뿐이다. 실제 세션으로
+확인하려면 아래 2번의 관측 기록이 먼저 필요하다.
 
-- `98d26bc^`의 `PCSPMassSimulationProcessor.cpp`, `PCSPObservationComponent.cpp`에서
-  인라인 인코더 식을 가져와 테스트 전용 함수로 두고,
-  `BuildLegacyMassObservation` / `BuildLegacyActorObservation`과 같은 입력에서
-  비트 단위로 비교한다. 입력은 픽스처 76행과 무작위 입력(범위 밖 위치, 음수
-  시간, 인구 1 포함)을 쓴다.
-- 통과하면 `PLAN.md`의 "Replay one recorded session" 항목을 이 방법으로 대체했다고
-  명시하고 닫는다.
-
-### 2. 관측 기록 추가 — 계획서 없이 가능
+### 2. 관측 기록 추가 — 계획서 없이 가능, 다음 작업
 
 - `pcsp.MassTrajectorySampleCount`로 샘플링되는 Mass 결정 행
   (`mass_trajectories.jsonl`)에 `"obs":[...]`와 `"obs_mode"`를 추가한다. Actor 쪽

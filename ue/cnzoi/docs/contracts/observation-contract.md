@@ -1,9 +1,10 @@
 # Observation contract tests (UE side)
 
-Status: 2026-12-20. **Built and run on UE 5.9.0 (CL 61469031).** All four tests
+Status: 2026-12-20. **Built and run on UE 5.9.0 (CL 61469031).** All five tests
 pass, and the UE dump equals the Python transcription exactly (max abs
-difference 0 over 76 rows). Not yet verified: that extracting the legacy
-encoders left the runtime vectors unchanged, which needs a replayed session.
+difference 0 over 76 rows). Extracting the legacy encoders left their
+arithmetic bit-identical to the pre-refactor inline code; no session was
+replayed, see the fifth test below for what that does and does not cover.
 
 Specification, scenes and current numbers:
 [`research/docs/integration/observation-contract.md`](../../../../research/docs/integration/observation-contract.md).
@@ -25,8 +26,10 @@ Specification, scenes and current numbers:
 
 Moving the two legacy layouts into pure functions is meant to be
 behaviour-preserving: the processor and component still gather the same world
-state and the arithmetic was copied expression for expression. The project now
-builds, but that claim stays unverified until an existing session is replayed.
+state and the arithmetic was copied expression for expression. The arithmetic part
+of that claim is now tested (fifth test below). The gathering of world state in
+the processor and the component (zone overlap loop, neighbour sort, district
+frame) has only been checked by reading the diff.
 
 ## Run
 
@@ -41,6 +44,13 @@ builds, but that claim stays unverified until an existing session is replayed.
 | `PCSP.ObservationContract.LegacyPathsDifferenceIsRecorded` | Both legacy encoders are run on every row, the three vectors are written to `Saved/PCSP/ObsContract/ue_observations.json`, and the known differences are still present |
 
 | `PCSP.ObservationContract.NNELogitsMatchOnnx` | The 76 Python vectors give the stored `logits_onnx` within 1e-3 and the same top-1 through the sync path, `pcsp.PolicyMode 2`, and a 76-row batch in both orders. Writes `Saved/PCSP/ObsContract/logits_ue_nne_vs_onnx.csv`. Measured 2026-12-20: max abs error 0 |
+
+| `PCSP.ObservationContract.LegacyEncodersMatchPreRefactor` | The inline encoder arithmetic from `98d26bc^`, kept in the test with its original operand types, gives the same 33 floats bit for bit as `BuildLegacyMassObservation` / `BuildLegacyActorObservation` over every category × action × run length, edge values (negative, ±Inf, NaN, out-of-range) and 200,000 seeded random inputs per path. Also fails if the inputs did not move every slot the encoder writes. Measured 2026-12-20: 0 differences in 267,680 Mass and 202,362 Actor cases |
+
+The fifth test stands in for the planned session replay, which was not possible
+(no recorded observation vectors and no pre-refactor binary). It was checked for
+sensitivity once by editing the current encoders (run length capped at 19; one
+double division done in float): it failed on both, the second by 1 ULP.
 
 The fourth test reads the expected file as input on purpose: it checks the model
 runtime, not an encoder. It creates a transient Game world to reach the policy

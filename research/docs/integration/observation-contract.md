@@ -144,8 +144,11 @@ transfer to the 1,024-NPC city, where no 4-agent scene exists.
 
 ## What this does not cover
 
-- Whether extracting the legacy encoders left the runtime vectors unchanged. No
-  recorded session with observation vectors is available to replay.
+- A replayed session. Extracting the legacy encoders was checked instead by a
+  bit-level comparison with the pre-refactor arithmetic (UE test
+  `PCSP.ObservationContract.LegacyEncodersMatchPreRefactor`, 0 differences,
+  2026-12-20). How the runtime gathers world state before encoding is not
+  covered by that test.
 - City mapping (§2.3 step 4 of the improvement plan): zone ↔ object table,
   unmapped zones, fixed three vs nearest three, distance thresholds, padding,
   observation age under async inference.

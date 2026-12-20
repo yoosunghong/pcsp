@@ -34,6 +34,9 @@
       - [x] UE NNE individual and batch logits against the stored ONNX logits
             (2026-12-20: max abs error 0 on 76 rows, sync / zero-persona /
             batch / reversed batch; `results/obs_contract/logits_ue_nne_vs_onnx.csv`).
+      - [x] Legacy encoder extraction is bit-identical to the pre-refactor
+            arithmetic (2026-12-20: UE test `LegacyEncodersMatchPreRefactor`,
+            0 differences; stands in for the session replay).
       - [ ] City mapping as a new versioned observation mode (zone/object table,
             neighbour choice, raw-action retention).
       Contract status: observation schema, action ontology, export format and

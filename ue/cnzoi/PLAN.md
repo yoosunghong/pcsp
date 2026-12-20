@@ -46,9 +46,14 @@ Movement is an execution detail, not a policy action. The policy should output s
       UE 5.9.0 CL 61469031): clean build, all `PCSP.*` tests pass (13 with the NNE logits test). The UE dump
       equals the Python transcription exactly (max abs difference 0), so the
       23/33 and 19/33 slot differences are now UE measurements.
-- [ ] Replay one recorded session to confirm the legacy vectors are unchanged
-      by the refactor. Blocked: no recorded session with observation vectors
-      exists locally, and no pre-refactor binary was kept.
+- [x] Confirm the legacy vectors are unchanged by the refactor. Session replay
+      was not possible (no recorded observation vectors, no pre-refactor
+      binary), so it was replaced by a bit-level comparison against the inline
+      encoder arithmetic from `98d26bc^`:
+      `PCSP.ObservationContract.LegacyEncodersMatchPreRefactor`, 0 differing bits over
+      267,680 Mass and 202,362 Actor inputs (2026-12-20). Covers the slot
+      arithmetic and the input-struct conversions, not the callers' gathering of
+      world state.
 - [x] Keep the raw model index beside the UE action in Mass intent/history and
       async results (2026-12-20). `FPCSPMassIntentFragment::RawActionIndex`,
       `FPCSPMassHistoryFragment::RawActionIndices`, and the HUD snapshot carry
