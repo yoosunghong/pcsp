@@ -392,7 +392,9 @@ void UPCSPMassSimulationProcessor::Execute(FMassEntityManager& EntityManager, FM
 		FTransform& Transform,
 		EPCSPActionType Action,
 		int32 PolicyActionIndex,
-		double PolicyMicros)
+		double PolicyMicros,
+		TConstArrayView<float> DecisionObservation,
+		float ObservationTime)
 	{
 		Intent.Action = Action;
 		Intent.RawActionIndex = FPCSPMassHistoryFragment::PackRawActionIndex(PolicyActionIndex);
@@ -419,12 +421,25 @@ void UPCSPMassSimulationProcessor::Execute(FMassEntityManager& EntityManager, FM
 				? ActionEnum->GetNameStringByValue(static_cast<int64>(Intent.Action))
 				: FString::FromInt(static_cast<int32>(Intent.Action));
 			const FVector Location = Transform.GetLocation();
-			PendingTrajectoryLines.Add(FString::Printf(
+			FString Line = FString::Printf(
 				TEXT("{\"t\":%.3f,\"tier\":\"mass\",\"stable_index\":%d,")
 				TEXT("\"persona_id\":%d,\"policy_action_index\":%d,\"action\":\"%s\",")
-				TEXT("\"pos\":[%.1f,%.1f],\"needs\":%s}"),
+				TEXT("\"pos\":[%.1f,%.1f],\"needs\":%s"),
 				Now, Persona.StableIndex, Persona.PersonaId, PolicyActionIndex,
-				*ActionName, Location.X, Location.Y, *NeedsJson));
+				*ActionName, Location.X, Location.Y, *NeedsJson);
+			// The vector the policy was given for this decision. With async
+			// inference it was built on an earlier frame, so "obs_t" is the build
+			// time and `t - obs_t` is the age of the observation when it was applied.
+			// A row with policy_action_index -1 came from the needs fallback: the
+			// vector was built but the policy did not produce the action.
+			if (DecisionObservation.Num() > 0)
+			{
+				Line += FString::Printf(TEXT(",\"obs_t\":%.3f,"), ObservationTime);
+				PCSPObservationContract::AppendObservationLogFields(Line, DecisionObservation,
+					PCSPObservationContract::LegacyMassObsMode);
+			}
+			Line += TEXT("}");
+			PendingTrajectoryLines.Add(MoveTemp(Line));
 		}
 
 		FPCSPMassZoneTarget* BestTarget = nullptr;
@@ -667,10 +682,13 @@ void UPCSPMassSimulationProcessor::Execute(FMassEntityManager& EntityManager, FM
 					const EPCSPActionType Action = CompletedBatch.bSuccess
 						? Result->Action
 						: SelectNeedsFallback(Needs);
+					FPendingSampleObservation Sampled;
+					PendingSampleObservations.RemoveAndCopyValue(Persona.StableIndex, Sampled);
 					CompleteDecision(Persona, Needs, Intent, MoveTarget, History, Transform,
 						Action,
 						CompletedBatch.bSuccess ? Result->PolicyActionIndex : INDEX_NONE,
-						CompletedBatch.bSuccess ? AsyncMicrosPerResult : 0.0);
+						CompletedBatch.bSuccess ? AsyncMicrosPerResult : 0.0,
+						Sampled.Observation, Sampled.BuildTime);
 				}
 				continue;
 			}
@@ -687,6 +705,11 @@ void UPCSPMassSimulationProcessor::Execute(FMassEntityManager& EntityManager, FM
 			// same sample, and replaying the same decision sequence reproduces the run.
 			const int32 DecisionSeed = static_cast<int32>(HashCombineFast(
 				GetTypeHash(Persona.StableIndex), GetTypeHash(History.DecisionCount)));
+			const int32 SampleCount = FMath::Max(0,
+				CVarPCSPMassTrajectorySampleCount.GetValueOnGameThread());
+			const bool bRecordTrajectory = Persona.StableIndex < SampleCount;
+			const bool bRecordObservation = bRecordTrajectory
+				&& PCSPObservationContract::ShouldLogObservations();
 
 			if (bQueueAsync && AsyncRequests.Num() < AsyncBatchLimit)
 			{
@@ -696,12 +719,17 @@ void UPCSPMassSimulationProcessor::Execute(FMassEntityManager& EntityManager, FM
 				Request.DecisionSeed = DecisionSeed;
 				Request.Observation = Observation;
 				Intent.bInferencePending = true;
+				// The request owns its copy and is gone by the time the result is
+				// applied, so sampled agents keep theirs here until then.
+				if (bRecordObservation)
+				{
+					FPendingSampleObservation& Sampled =
+						PendingSampleObservations.FindOrAdd(Persona.StableIndex);
+					Sampled.Observation = Observation;
+					Sampled.BuildTime = Now;
+				}
 				continue;
 			}
-
-			const int32 SampleCount = FMath::Max(0,
-				CVarPCSPMassTrajectorySampleCount.GetValueOnGameThread());
-			const bool bRecordTrajectory = Persona.StableIndex < SampleCount;
 			int32 PolicyActionIndex = INDEX_NONE;
 			EPCSPActionType Action = EPCSPActionType::None;
 			const double PolicyStart = FPlatformTime::Seconds();
@@ -731,7 +759,9 @@ void UPCSPMassSimulationProcessor::Execute(FMassEntityManager& EntityManager, FM
 				}
 			}
 			CompleteDecision(Persona, Needs, Intent, MoveTarget, History, Transform,
-				Action, PolicyActionIndex, (FPlatformTime::Seconds() - PolicyStart) * 1e6);
+				Action, PolicyActionIndex, (FPlatformTime::Seconds() - PolicyStart) * 1e6,
+				bRecordObservation ? TConstArrayView<float>(Observation) : TConstArrayView<float>(),
+				Now);
 		}
 	});
 	DecisionCursor = (DecisionWindowStart + DecisionWindowSize) % FMath::Max(1, Population);

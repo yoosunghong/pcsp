@@ -39,5 +39,13 @@ private:
 	int32 WindowRouteBlocked = 0;
 	double WindowPolicyMicros = 0.0;
 	TArray<FString> PendingTrajectoryLines;
+
+	/** Observation of a sampled agent whose async inference has not come back yet. */
+	struct FPendingSampleObservation
+	{
+		TArray<float> Observation;
+		float BuildTime = 0.f;
+	};
+	TMap<int32, FPendingSampleObservation> PendingSampleObservations;
 	TArray<FString> PendingRouteAuditLines;
 };

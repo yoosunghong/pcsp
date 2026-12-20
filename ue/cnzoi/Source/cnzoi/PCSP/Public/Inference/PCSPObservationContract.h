@@ -132,6 +132,24 @@ namespace PCSPObservationContract
 	CNZOI_API void BuildLegacyActorObservation(const FLegacyActorInputs& Inputs,
 		TArray<float>& OutObservation);
 
+	/**
+	 * Names written to the trajectory logs as "obs_mode", so a recorded vector
+	 * can be tied to the encoder that produced it. A new encoder gets a new name.
+	 */
+	inline constexpr const TCHAR* LegacyMassObsMode = TEXT("legacy_mass");
+	inline constexpr const TCHAR* LegacyActorObsMode = TEXT("legacy_actor");
+
+	/** `pcsp.TrajectoryLogObservations`: whether decision rows carry the observation. */
+	CNZOI_API bool ShouldLogObservations();
+
+	/**
+	 * Appends `"obs_mode":"<mode>","obs":[...]` (no leading or trailing comma).
+	 * Values use 9 significant digits, which round-trips a float32 exactly; a
+	 * non-finite value is written as null so the line stays valid JSON.
+	 */
+	CNZOI_API void AppendObservationLogFields(FString& Out, TConstArrayView<float> Observation,
+		const TCHAR* ObsMode);
+
 	/** World half-extent and day length baked into the legacy Actor encoder. */
 	inline constexpr float LegacyActorWorldHalfSize = 3000.f;
 	inline constexpr float LegacyDaySeconds = 600.f;

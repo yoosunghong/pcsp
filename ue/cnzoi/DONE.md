@@ -2,6 +2,48 @@
 
 Use this file to record completed UE5 work, important implementation decisions, generated artifact paths, failed attempts, and follow-up requirements.
 
+## 2026-12-20 - Trajectory logs record the policy observation
+
+- Decision rows now carry the vector the policy was given. Actor
+  (`agent_*.jsonl`, every decision): `"obs_mode":"legacy_actor","obs":[33]`.
+  Mass (`mass_trajectories.jsonl`, the `pcsp.MassTrajectorySampleCount` sampled
+  agents): `"obs_t"`, `"obs_mode":"legacy_mass"`, `"obs":[33]`. Values use 9
+  significant digits so a float32 reads back exactly; a non-finite value is
+  written as `null`.
+- `obs_t` is when the vector was built. With async inference the decision is
+  applied on a later frame, so `t - obs_t` is the age of the observation. The
+  processor keeps the sampled agents' vectors in `PendingSampleObservations`
+  until the batch returns.
+- `pcsp.TrajectoryLogObservations` (default 1) turns the fields off. The fields
+  are additive; rows without them are byte-identical to the earlier format
+  (pinned by the test). Formatting 33 floats per Actor decision is extra work
+  on the game thread, so set it to 0 when a run must be comparable with the
+  earlier Actor performance numbers. The cost was not measured.
+- Shared helpers live in `PCSPObservationContract`
+  (`AppendObservationLogFields`, `ShouldLogObservations`, the two mode names).
+  New test `PCSP.ObservationContract.LoggedObservationRoundTrips`. `PCSP.*`
+  15/15 pass.
+- Verified on real sessions, all `-nullrhi` functional smokes from
+  `tools/run_evaluation.py` (20 s, seed 17), checked with
+  `research/scripts/check_ue_logged_observations.py`:
+  - Actor, 64 agents: 148/148 decisions have `obs`. Replaying each logged
+    vector with its persona through `pcsp_actor.onnx` reproduces the logged
+    logits within 5.0e-5 (the 4-decimal rounding of the log), no top-1 change.
+  - Mass sync (execution axis 64, inference axis 1,024): 79/79 and 82/82 rows.
+    Needs, time and position slots match the row's own fields to rounding.
+  - Mass async, 1,024 agents: 79/79 rows have `obs`; 60 were applied on a later
+    frame, oldest 0.214 s. Only the 19 same-frame rows can be cross-checked
+    against needs and position, since the row logs those at apply time.
+  - Summary: `research/results/obs_contract/logged_obs_check_ue.json`.
+- Seen in the Actor session (one 20 s run, 148 decisions, city map
+  `Map_PCSPDistrict_Portfolio_Visual`): position slot 0 is saturated at 0 or 1
+  in all 148 rows and slot 1 in 140, because the city lies far outside the
+  ±3000 uu the legacy Actor encoder assumes; the zone one-hot is all zero in
+  all 148; neighbour slots are negative in up to 80 rows. This is the legacy
+  Actor path as shipped, now measured in a city run rather than on fixtures.
+- Not done: no rendered run, and no run with a failed batch, so the
+  `policy_action_index -1` fallback rows were not produced.
+
 ## 2026-12-20 - Blueprint compile check and Windows Shipping package on UE 5.9
 
 - `UnrealEditor-Cmd cnzoi.uproject -run=CompileAllBlueprints -unattended -nullrhi`:

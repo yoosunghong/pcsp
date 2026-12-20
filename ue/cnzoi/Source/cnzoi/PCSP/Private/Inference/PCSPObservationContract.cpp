@@ -4,6 +4,13 @@
 #include "Misc/FileHelper.h"
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
+#include "HAL/IConsoleManager.h"
+
+static TAutoConsoleVariable<int32> CVarPCSPTrajectoryLogObservations(
+	TEXT("pcsp.TrajectoryLogObservations"), 1,
+	TEXT("1 writes the 33-float policy observation (\"obs\", \"obs_mode\") into decision rows of ")
+	TEXT("agent_*.jsonl and mass_trajectories.jsonl. 0 keeps the earlier row format."),
+	ECVF_Default);
 
 namespace PCSPObservationContract
 {
@@ -239,6 +246,32 @@ namespace PCSPObservationContract
 		};
 		return ObjectIndex >= 0 && ObjectIndex < NumObjects ? Table[ObjectIndex]
 			: EPCSPAffordanceCategory::None;
+	}
+
+	bool ShouldLogObservations()
+	{
+		return CVarPCSPTrajectoryLogObservations.GetValueOnAnyThread() != 0;
+	}
+
+	void AppendObservationLogFields(FString& Out, const TConstArrayView<float> Observation,
+		const TCHAR* ObsMode)
+	{
+		Out += TEXT("\"obs_mode\":\"");
+		Out += ObsMode;
+		Out += TEXT("\",\"obs\":[");
+		for (int32 Index = 0; Index < Observation.Num(); ++Index)
+		{
+			if (Index > 0) { Out += TEXT(","); }
+			if (FMath::IsFinite(Observation[Index]))
+			{
+				Out += FString::Printf(TEXT("%.9g"), Observation[Index]);
+			}
+			else
+			{
+				Out += TEXT("null");
+			}
+		}
+		Out += TEXT("]");
 	}
 
 	int32 LegacyCategorySlot(const EPCSPAffordanceCategory Category)

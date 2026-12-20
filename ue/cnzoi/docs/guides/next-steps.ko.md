@@ -11,11 +11,12 @@ P0" 블록에 있다. 이 문서는 그 둘에 없는 것, 즉 **남은 일을 �
 | --- | --- |
 | 엔진 | UE 5.9.0 (CL 61469031), `E:\UE\UE_5.9`. Build Settings V8, include order 5.9 |
 | 에디터 빌드 | `cnzoiEditor Win64 Development` 경고 0 |
-| 자동화 테스트 | `PCSP.*` 14/14 통과 (`-nullrhi`) |
+| 자동화 테스트 | `PCSP.*` 15/15 통과 (`-nullrhi`) |
 | v3 기준 인코더 | Python `_make_obs`와 오차 0 (76행) |
 | 레거시 인코더 차이 | Actor 23/33 슬롯, Mass 19/33 슬롯. UE 실측으로 확정 |
 | UE NNE 로짓 | 저장된 ONNX 로짓과 오차 0 (동기, 페르소나 0, 배치 정순·역순) |
 | 레거시 인코더 불변 | 리팩터 전 인라인 식과 비트 차이 0 (Mass 267,680건, Actor 202,362건) |
+| 관측 기록 | 궤적 로그에 `obs`·`obs_mode` 기록됨. 헤드리스 세션 4개로 검증 |
 | 원시 모델 인덱스 | Mass 의도·히스토리·HUD 스냅샷에 저장됨. 아직 읽는 코드 없음 |
 | 런타임 관측 | **변경 없음.** 두 경로 모두 레거시 벡터를 보낸다 |
 
@@ -44,14 +45,21 @@ P0" 블록에 있다. 이 문서는 그 둘에 없는 것, 즉 **남은 일을 �
 `ToUnit`)은 테스트 대상이 아니다. diff를 읽어 확인했을 뿐이다. 실제 세션으로
 확인하려면 아래 2번의 관측 기록이 먼저 필요하다.
 
-### 2. 관측 기록 추가 — 계획서 없이 가능, 다음 작업
+### 2. 관측 기록 추가 — 완료 (2026-12-20)
 
-- `pcsp.MassTrajectorySampleCount`로 샘플링되는 Mass 결정 행
-  (`mass_trajectories.jsonl`)에 `"obs":[...]`와 `"obs_mode"`를 추가한다. Actor 쪽
-  `RecordDecisionWithLogits`에도 같은 필드를 넣는다.
-- 이것이 4번(도시 상태 비교)의 입력이 된다. 기록 형식이 바뀌므로
-  `research/scripts/analyze_ue_session.py`가 새 필드를 무시하는지 확인하고
-  `research/PLAN.md`에 적는다.
+- Actor 결정 행 전부와 샘플링된 Mass 결정 행에 `"obs"`(33개), `"obs_mode"`
+  (`legacy_actor` / `legacy_mass`)가 들어간다. Mass 행에는 관측을 만든 시각
+  `"obs_t"`도 있다. 비동기 추론에서는 `t - obs_t`가 관측의 나이다.
+- `pcsp.TrajectoryLogObservations 0`이면 이전 형식 그대로 쓴다. Actor 성능 수치를
+  이전 측정과 비교할 때는 0으로 둔다(추가 비용은 측정하지 않았다).
+- 세션 검증: `research`에서
+  `python scripts/check_ue_logged_observations.py <세션 폴더>`. Actor는 기록된
+  관측을 ONNX에 다시 넣어 로그의 로짓과 비교한다.
+- 기존 분석 스크립트(`analyze_ue_session.py`,
+  `evaluate_ue_behavior_tiers.py`)는 새 로그를 그대로 읽는다.
+- 도시 맵 Actor 세션에서 본 것: 위치 슬롯 0이 148건 전부 0 또는 1로 포화,
+  구역 원-핫이 148건 전부 0. 3번 설계 때 참고할 실측이다.
+- 남은 것: 실패한 배치(`policy_action_index -1` 행)는 아직 만들어 보지 못했다.
 
 ### 3. 도시 관측 모드 — **설계 결정 필요**
 
@@ -100,6 +108,12 @@ P0" 블록에 있다. 이 문서는 그 둘에 없는 것, 즉 **남은 일을 �
 다시 측정해야 한다.
 
 ## 명령
+
+헤드리스 기능 스모크로 관측이 담긴 세션 만들기 (`ue/cnzoi`에서, 성능 근거로는 쓰지 않는다):
+
+```powershell
+conda run -n pcsp python tools/run_evaluation.py --axis execution --counts 64 --seeds 17 --seconds 20 --null-rhi --timeout 500
+```
 
 빌드:
 

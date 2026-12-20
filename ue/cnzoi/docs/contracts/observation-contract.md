@@ -1,6 +1,6 @@
 # Observation contract tests (UE side)
 
-Status: 2026-12-20. **Built and run on UE 5.9.0 (CL 61469031).** All five tests
+Status: 2026-12-20. **Built and run on UE 5.9.0 (CL 61469031).** All six tests
 pass, and the UE dump equals the Python transcription exactly (max abs
 difference 0 over 76 rows). Extracting the legacy encoders left their
 arithmetic bit-identical to the pre-refactor inline code; no session was
@@ -46,6 +46,8 @@ frame) has only been checked by reading the diff.
 | `PCSP.ObservationContract.NNELogitsMatchOnnx` | The 76 Python vectors give the stored `logits_onnx` within 1e-3 and the same top-1 through the sync path, `pcsp.PolicyMode 2`, and a 76-row batch in both orders. Writes `Saved/PCSP/ObsContract/logits_ue_nne_vs_onnx.csv`. Measured 2026-12-20: max abs error 0 |
 
 | `PCSP.ObservationContract.LegacyEncodersMatchPreRefactor` | The inline encoder arithmetic from `98d26bc^`, kept in the test with its original operand types, gives the same 33 floats bit for bit as `BuildLegacyMassObservation` / `BuildLegacyActorObservation` over every category × action × run length, edge values (negative, ±Inf, NaN, out-of-range) and 200,000 seeded random inputs per path. Also fails if the inputs did not move every slot the encoder writes. Measured 2026-12-20: 0 differences in 267,680 Mass and 202,362 Actor cases |
+
+| `PCSP.ObservationContract.LoggedObservationRoundTrips` | The `"obs_mode"`/`"obs"` fields written to the trajectory logs parse as JSON and read back to the same float32 values, non-finite values become `null`, a decision row without an observation is byte-identical to the earlier format, and `pcsp.TrajectoryLogObservations` gates recording |
 
 The fifth test stands in for the planned session replay, which was not possible
 (no recorded observation vectors and no pre-refactor binary). It was checked for

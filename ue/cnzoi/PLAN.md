@@ -63,6 +63,13 @@ Movement is an execution detail, not a policy action. The policy should output s
       `PCSP.ObservationContract.NNELogitsMatchOnnx`: max abs error 0 on 76 rows
       for the shipped sync path, zero-persona mode, and a dynamic 76-row batch
       in both orders.
+- [x] Record the policy observation in the trajectory logs (2026-12-20).
+      Actor decision rows and sampled Mass decision rows carry `"obs"` (33
+      floats, 9 significant digits) and `"obs_mode"` (`legacy_actor`,
+      `legacy_mass`); Mass rows also carry `"obs_t"`, the time the vector was
+      built. `pcsp.TrajectoryLogObservations 0` restores the earlier rows.
+      Checked on four headless sessions with
+      `research/scripts/check_ue_logged_observations.py`.
 - [ ] Add the city observation mode behind a console variable defaulting to
       legacy, then compare legacy and candidate on one recorded city state.
 - [x] Replace the README link to the untracked `PORTFOLIO.md`; record the three

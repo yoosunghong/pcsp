@@ -10,6 +10,7 @@
 #include "PCSPObservationComponent.h"
 #include "PCSPPolicySubsystem.h"
 #include "PCSPTrajectoryLogComponent.h"
+#include "PCSPObservationContract.h"
 #include "BehaviorTree/BlackboardData.h"
 
 UBTTask_PCSPDecision::UBTTask_PCSPDecision()
@@ -124,7 +125,8 @@ EBTNodeResult::Type UBTTask_PCSPDecision::ExecuteTask(UBehaviorTreeComponent& Ow
 
 	if (Agent->TrajectoryLog)
 	{
-		Agent->TrajectoryLog->RecordDecisionWithLogits(Action, UrgencyScore, Logits, InferenceMicros);
+		Agent->TrajectoryLog->RecordDecisionWithLogits(Action, UrgencyScore, Logits, InferenceMicros,
+			Obs, PCSPObservationContract::LegacyActorObsMode);
 	}
 	return EBTNodeResult::Succeeded;
 }

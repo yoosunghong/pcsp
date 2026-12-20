@@ -37,6 +37,12 @@
       - [x] Legacy encoder extraction is bit-identical to the pre-refactor
             arithmetic (2026-12-20: UE test `LegacyEncodersMatchPreRefactor`,
             0 differences; stands in for the session replay).
+      - [x] UE trajectory logs record the observation the policy was given
+            (`obs`, `obs_mode`, Mass `obs_t`; 2026-12-20). Additive log fields:
+            `analyze_ue_session.py` and `evaluate_ue_behavior_tiers.py` read the
+            new logs unchanged. `scripts/check_ue_logged_observations.py`
+            verifies a session; result in
+            `results/obs_contract/logged_obs_check_ue.json`.
       - [ ] City mapping as a new versioned observation mode (zone/object table,
             neighbour choice, raw-action retention).
       Contract status: observation schema, action ontology, export format and
