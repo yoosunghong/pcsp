@@ -84,7 +84,7 @@ namespace PCSPObservationContract
 
 	/**
 	 * v3 object -> UE affordance category table. Used to place a reference scene
-	 * into the legacy encoders, and (inverted, CityObjectIndex) by the `v3_city_1`
+	 * into the legacy encoders, and (inverted, CityObjectIndex) by the city
 	 * encoder. A choice made on the UE side; v3 training never saw UE categories.
 	 */
 	CNZOI_API EPCSPAffordanceCategory ObjectCategory(int32 ObjectIndex);
@@ -140,7 +140,7 @@ namespace PCSPObservationContract
 	inline constexpr const TCHAR* LegacyActorObsMode = TEXT("legacy_actor");
 
 	/**
-	 * Candidate city encoder, version `v3_city_1`. Selected by `pcsp.ObservationMode 1`;
+	 * Candidate city encoder, version `v3_city_2`. Selected by `pcsp.ObservationMode 1`;
 	 * the default (0) keeps the two legacy encoders.
 	 *
 	 * It turns a city state into the 4-agent v3 scene "self plus the three nearest
@@ -152,7 +152,8 @@ namespace PCSPObservationContract
 	 *   [3:11]  needs, clamped to [0,1]
 	 *   [11:19] one-hot of the Manhattan-nearest zone whose category maps to a v3
 	 *           object (CityObjectIndex); all-zero only on a map with no such zone
-	 *   [19]    how many of the three neighbours are within one cell (Chebyshev) / 4
+	 *   [19]    how many of the three neighbours are within CityNearbyRadius
+	 *           (Chebyshev, world units) / 4
 	 *   [20:22] flags on the agent's own previous RAW model index
 	 *   [22:24] run of equal raw indices, capped at 6 and at 20
 	 *   [24:33] the three neighbours: cell / 5, cell / 5, raw index / 19
@@ -160,9 +161,23 @@ namespace PCSPObservationContract
 	 * The slot meanings match v3, but the joint distribution does not: v3 has four
 	 * agents and eight fixed objects, the city has a crowd and many zones. No
 	 * behaviour result exists for this mode yet.
+	 *
+	 * `v3_city_1` (2026-12-20) counted the neighbours within one 6x6 cell for
+	 * slot 19. A city cell is tens of metres wide, so in every logged row all three
+	 * neighbours were inside it and the slot was a constant 0.75. `v3_city_2` maps a
+	 * v3 cell to the interaction radius instead; every other slot is unchanged.
 	 */
-	inline constexpr const TCHAR* CityObsMode = TEXT("v3_city_1");
+	inline constexpr const TCHAR* CityObsMode = TEXT("v3_city_2");
 	inline constexpr int32 CityNeighborCount = NumAgents - 1;
+
+	/**
+	 * Slot 19 "nearby" box half-size in world units (uu): v3's "within one cell
+	 * (Chebyshev)" with one v3 cell taken as the interaction radius. 800 uu is the
+	 * default `UPCSPSocialContextComponent::PerceptionRadius` and the Mass
+	 * neighbourhood radius the HUD shows, so slot 19 counts the agents the rest of
+	 * the runtime already calls nearby.
+	 */
+	inline constexpr double CityNearbyRadius = 800.;
 
 	enum class EObservationMode : uint8
 	{
@@ -181,6 +196,9 @@ namespace PCSPObservationContract
 
 	/** Seconds on the 600 s day -> v3 hour 0..23. Negative or non-finite time is hour 0. */
 	CNZOI_API int32 CityHourOfDay(float TimeSeconds);
+
+	/** max(|dx|, |dy|) between two world locations, the distance slot 19 compares with CityNearbyRadius. */
+	CNZOI_API double CityChebyshevDistance(const FVector2D& A, const FVector2D& B);
 
 	/** Raw model index, or v3's initial last action (0) when there is none (no decision yet, needs fallback, BTOnly). */
 	CNZOI_API int32 CityRawAction(int32 RawActionIndex);
@@ -219,6 +237,11 @@ namespace PCSPObservationContract
 		/** District-normalised position; the encoder quantises it. */
 		FVector2D UnitPosition = FVector2D::ZeroVector;
 		int32 LastRawAction = INDEX_NONE;
+		/**
+		 * CityChebyshevDistance to the agent, in world units. Counted in slot 19
+		 * when <= CityNearbyRadius. Left unset, the neighbour is far.
+		 */
+		double ChebyshevDistance = TNumericLimits<double>::Max();
 	};
 
 	struct FCityInputs

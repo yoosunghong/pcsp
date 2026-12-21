@@ -38,6 +38,14 @@ private:
 	int32 WindowRouteMoves = 0;
 	int32 WindowRouteBlocked = 0;
 	double WindowPolicyMicros = 0.0;
+	/**
+	 * Cost of the observation the policy is sent (alternate vectors excluded) and,
+	 * when the city encoder is in use, of the whole-population snapshot it reads.
+	 * Neither is inside WindowPolicyMicros. Written to mass_stats.jsonl.
+	 */
+	double WindowObservationMicros = 0.0;
+	int32 WindowObservationBuilds = 0;
+	double WindowCitySnapshotMicros = 0.0;
 	TArray<FString> PendingTrajectoryLines;
 
 	/** Observation of a sampled agent whose async inference has not come back yet. */

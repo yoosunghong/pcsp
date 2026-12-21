@@ -160,7 +160,7 @@ const TArray<float>& UPCSPObservationComponent::BuildObservation()
 		return LastObservation;
 	}
 
-	// Candidate `v3_city_1`: the same world state as a self-plus-three-nearest v3
+	// Candidate city encoder (CityObsMode): the same world state as a self-plus-three-nearest v3
 	// scene in the district frame the zones span.
 	PCSPObservationContract::FCityInputs City;
 	{
@@ -196,7 +196,9 @@ const TArray<float>& UPCSPObservationComponent::BuildObservation()
 		for (const AActor* Other : Nearest)
 		{
 			FCityNeighbor& Neighbor = City.Neighbors.AddDefaulted_GetRef();
-			Neighbor.UnitPosition = Frame.ToUnit(FVector2D(Other->GetActorLocation()));
+			const FVector2D OtherLocation(Other->GetActorLocation());
+			Neighbor.UnitPosition = Frame.ToUnit(OtherLocation);
+			Neighbor.ChebyshevDistance = CityChebyshevDistance(Location2D, OtherLocation);
 			Neighbor.LastRawAction =
 				Other->FindComponentByClass<UPCSPObservationComponent>()->GetLastRawAction();
 		}

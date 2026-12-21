@@ -227,7 +227,7 @@ namespace
 		PCSPObservationContract::BuildLegacyMassObservation(Inputs, OutObservation);
 	}
 
-	/** Whole-population snapshot the `v3_city_1` encoder picks its three neighbours from. */
+	/** Whole-population snapshot the city encoder picks its three neighbours from. */
 	struct FPCSPMassCityAgent
 	{
 		FVector2D Location = FVector2D::ZeroVector;
@@ -284,6 +284,7 @@ namespace
 			FCityNeighbor& Neighbor = Inputs.Neighbors.AddDefaulted_GetRef();
 			Neighbor.UnitPosition = Frame.ToUnit(FVector(Candidate.Agent->Location, 0.));
 			Neighbor.LastRawAction = Candidate.Agent->RawActionIndex;
+			Neighbor.ChebyshevDistance = CityChebyshevDistance(Location2D, Candidate.Agent->Location);
 		}
 		BuildCityObservation(Inputs, OutObservation);
 	}
@@ -400,6 +401,7 @@ void UPCSPMassSimulationProcessor::Execute(FMassEntityManager& EntityManager, FM
 		Population += ChunkContext.GetNumEntities();
 		if (bNeedCityState)
 		{
+			const double SnapshotStart = FPlatformTime::Seconds();
 			const TConstArrayView<FTransformFragment> CityTransforms =
 				ChunkContext.GetFragmentView<FTransformFragment>();
 			const TConstArrayView<FPCSPMassPersonaFragment> CityPersonas =
@@ -411,6 +413,7 @@ void UPCSPMassSimulationProcessor::Execute(FMassEntityManager& EntityManager, FM
 				CityAgents.Add({FVector2D(CityTransforms[It].GetTransform().GetLocation()),
 					CityPersonas[It].StableIndex, CityIntents[It].RawActionIndex});
 			}
+			WindowCitySnapshotMicros += (FPlatformTime::Seconds() - SnapshotStart) * 1e6;
 		}
 		const TArrayView<FPCSPMassMoveTargetFragment> MoveTargets =
 			ChunkContext.GetMutableFragmentView<FPCSPMassMoveTargetFragment>();
@@ -810,7 +813,12 @@ void UPCSPMassSimulationProcessor::Execute(FMassEntityManager& EntityManager, FM
 				BuildMassCityObservation(Transform.GetLocation(), Now, Needs, Intent, History,
 					Persona.StableIndex, CityAgents, CityZones, DistrictFrame, Out);
 			};
-			if (bCityMode) { BuildCity(Observation); } else { BuildLegacy(Observation); }
+			{
+				const double ObservationStart = FPlatformTime::Seconds();
+				if (bCityMode) { BuildCity(Observation); } else { BuildLegacy(Observation); }
+				WindowObservationMicros += (FPlatformTime::Seconds() - ObservationStart) * 1e6;
+				++WindowObservationBuilds;
+			}
 
 			// Stable per-agent, advancing per decision: two neighbours never draw the
 			// same sample, and replaying the same decision sequence reproduces the run.
@@ -915,9 +923,15 @@ void UPCSPMassSimulationProcessor::FlushTelemetry(UWorld& World, float NowSecond
 	const double MeanPolicyMicros = WindowDecisions > 0
 		? WindowPolicyMicros / WindowDecisions
 		: 0.0;
+	const double MeanObservationMicros = WindowObservationBuilds > 0
+		? WindowObservationMicros / WindowObservationBuilds
+		: 0.0;
 	const FString Line = FString::Printf(
 		TEXT("{\"t\":%.3f,\"entity_updates\":%lld,\"decisions\":%d,\"arrivals\":%d,")
 		TEXT("\"policy_us_mean\":%.3f,\"decision_budget_per_frame\":%d,")
+		// Observation cost per sent vector and the city snapshot total for the
+		// window; obs_mode says which encoder the vectors came from.
+		TEXT("\"obs_mode\":\"%s\",\"obs_builds\":%d,\"obs_us_mean\":%.3f,\"city_snapshot_us\":%.1f,")
 		TEXT("\"route_moves\":%d,\"route_blocked\":%d,")
 		// Frame the position and neighbour observations are expressed in, so
 		// offline analysis can reconstruct obs[0], obs[1] and obs[19] exactly
@@ -925,6 +939,9 @@ void UPCSPMassSimulationProcessor::FlushTelemetry(UWorld& World, float NowSecond
 		TEXT("\"district_frame\":[%.1f,%.1f,%.1f,%.1f]}\n"),
 		NowSeconds, WindowEntitiesProcessed, WindowDecisions, WindowArrivals,
 		MeanPolicyMicros, FMath::Max(1, CVarPCSPMassMaxDecisionsPerFrame.GetValueOnGameThread()),
+		PCSPObservationContract::GetObservationMode() == PCSPObservationContract::EObservationMode::City
+			? PCSPObservationContract::CityObsMode : PCSPObservationContract::LegacyMassObsMode,
+		WindowObservationBuilds, MeanObservationMicros, WindowCitySnapshotMicros,
 		WindowRouteMoves, WindowRouteBlocked,
 		FrameOrigin.X, FrameOrigin.Y, FrameExtent.X, FrameExtent.Y);
 	FFileHelper::SaveStringToFile(Line, *Path,
@@ -964,4 +981,7 @@ void UPCSPMassSimulationProcessor::FlushTelemetry(UWorld& World, float NowSecond
 	WindowDecisions = 0;
 	WindowArrivals = 0;
 	WindowPolicyMicros = 0.0;
+	WindowObservationMicros = 0.0;
+	WindowObservationBuilds = 0;
+	WindowCitySnapshotMicros = 0.0;
 }

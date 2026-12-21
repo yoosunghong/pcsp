@@ -14,7 +14,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 /**
- * Candidate city encoder `v3_city_1` (pcsp.ObservationMode 1).
+ * Candidate city encoder `v3_city_2` (pcsp.ObservationMode 1).
  *
  * Two properties are pinned here:
  *   1. On a real v3 scene it writes exactly what the v3 reference encoder writes.
@@ -33,7 +33,11 @@ namespace PCSPCityObservationTest
 		return Out;
 	}
 
-	/** A v3 scene handed to the city encoder the way the runtime would: cell centres, mid-hour, zones for objects. */
+	/**
+	 * A v3 scene handed to the city encoder the way the runtime would: cell centres,
+	 * mid-hour, zones for objects. Slot 19 reads world distances, so the scene is
+	 * laid out with one v3 cell = CityNearbyRadius, the mapping the encoder assumes.
+	 */
 	FCityInputs FromReferenceScene(const FReferenceScene& Scene, const int32 AgentIndex)
 	{
 		const auto CellCentre = [](const FIntPoint& Cell)
@@ -61,7 +65,9 @@ namespace PCSPCityObservationTest
 		for (int32 Other = 0; Other < NumAgents; ++Other)
 		{
 			if (Other == AgentIndex) { continue; }
-			Inputs.Neighbors.Add({CellCentre(Scene.Agents[Other].Cell), Scene.Agents[Other].LastRawAction});
+			const FIntPoint Delta = Scene.Agents[Other].Cell - Self.Cell;
+			Inputs.Neighbors.Add({CellCentre(Scene.Agents[Other].Cell), Scene.Agents[Other].LastRawAction,
+				FMath::Max(FMath::Abs(Delta.X), FMath::Abs(Delta.Y)) * CityNearbyRadius});
 		}
 		return Inputs;
 	}
@@ -180,8 +186,8 @@ bool FPCSPCityModeMatchesReferenceTest::RunTest(const FString& Parameters)
 		}
 	}
 	TestEqual(TEXT("All 76 fixture rows were compared"), Rows, 76);
-	TestEqual(TEXT("Rows where v3_city_1 differs from the v3 reference by any bit"), DifferingRows, 0);
-	AddInfo(FString::Printf(TEXT("v3_city_1 vs v3 reference: %d rows, %d differing"), Rows, DifferingRows));
+	TestEqual(TEXT("Rows where the city encoder differs from the v3 reference by any bit"), DifferingRows, 0);
+	AddInfo(FString::Printf(TEXT("%s vs v3 reference: %d rows, %d differing"), CityObsMode, Rows, DifferingRows));
 	return true;
 }
 
@@ -266,20 +272,39 @@ bool FPCSPCityModeSupportTest::RunTest(const FString& Parameters)
 	{
 		FCityInputs Inputs;
 		Inputs.UnitPosition = FVector2D(0.99, 0.99);
-		Inputs.Neighbors.Add({FVector2D(0.99, 0.99), 14});
+		Inputs.Neighbors.Add({FVector2D(0.99, 0.99), 14, 120.});
 		TArray<float> Obs;
 		BuildCityObservation(Inputs, Obs);
 		TestEqual(TEXT("sparse scene stays on support"), SupportViolation(Obs), FString());
 		float ObjectSum = 0.f;
 		for (int32 Slot = 11; Slot < 19; ++Slot) { ObjectSum += Obs[Slot]; }
 		TestEqual(TEXT("no mapped zone leaves the object slots at zero"), ObjectSum, 0.f);
-		TestEqual(TEXT("one neighbour in the same cell -> 1/4"), Obs[19], 0.25f);
+		TestEqual(TEXT("one neighbour within the radius -> 1/4"), Obs[19], 0.25f);
 		TestEqual(TEXT("own previous action missing -> not social"), Obs[20], 0.f);
 		TestEqual(TEXT("present neighbour's raw action"), Obs[26], static_cast<float>(14.0 / 19.0));
 		for (int32 Slot = 27; Slot < 33; ++Slot)
 		{
 			TestEqual(FString::Printf(TEXT("missing neighbour slot %d is zero"), Slot), Obs[Slot], 0.f);
 		}
+	}
+
+	// Slot 19: world distance, not the cell. The v3_city_1 rule counted all of these.
+	{
+		TestEqual(TEXT("Chebyshev distance"), CityChebyshevDistance(FVector2D(0., 0.), FVector2D(-300., 700.)), 700.);
+		FCityInputs Inputs;
+		Inputs.UnitPosition = FVector2D(0.5, 0.5);
+		Inputs.Neighbors.Add({FVector2D(0.5, 0.5), 0, CityNearbyRadius});         // on the edge: near
+		Inputs.Neighbors.Add({FVector2D(0.5, 0.5), 0, CityNearbyRadius + 1.});    // same cell, outside the radius
+		Inputs.Neighbors.Add({FVector2D(0.5, 0.5), 0});                           // distance unset: far
+		TArray<float> Obs;
+		BuildCityObservation(Inputs, Obs);
+		TestEqual(TEXT("only the neighbour within the radius counts"), Obs[19], 0.25f);
+		Inputs.Neighbors[1].ChebyshevDistance = std::numeric_limits<double>::quiet_NaN();
+		BuildCityObservation(Inputs, Obs);
+		TestEqual(TEXT("NaN distance is far"), Obs[19], 0.25f);
+		for (FCityNeighbor& Neighbor : Inputs.Neighbors) { Neighbor.ChebyshevDistance = 0.; }
+		BuildCityObservation(Inputs, Obs);
+		TestEqual(TEXT("three near neighbours -> 3/4"), Obs[19], 0.75f);
 	}
 
 	// Random city states, including out-of-range and non-finite inputs.
@@ -311,8 +336,10 @@ bool FPCSPCityModeSupportTest::RunTest(const FString& Parameters)
 		const int32 NeighborCount = Random.RandRange(0, CityNeighborCount);
 		for (int32 Index = 0; Index < NeighborCount; ++Index)
 		{
+			const double Distance = Random.FRand() < 0.05f ? Odd[Random.RandRange(0, UE_ARRAY_COUNT(Odd) - 1)]
+				: Random.FRandRange(-100.f, static_cast<float>(3. * CityNearbyRadius));
 			Inputs.Neighbors.Add({FVector2D(Coordinate(), Coordinate()),
-				Random.RandRange(-2, NumRawActions + 2)});
+				Random.RandRange(-2, NumRawActions + 2), Distance});
 		}
 		TArray<float> Obs;
 		BuildCityObservation(Inputs, Obs);
@@ -355,7 +382,7 @@ bool FPCSPCityModeSupportTest::RunTest(const FString& Parameters)
 	}
 
 	// Mode variable and names.
-	TestEqual(TEXT("mode name"), FString(CityObsMode), FString(TEXT("v3_city_1")));
+	TestEqual(TEXT("mode name"), FString(CityObsMode), FString(TEXT("v3_city_2")));
 	if (IConsoleVariable* Variable = IConsoleManager::Get().FindConsoleVariable(TEXT("pcsp.ObservationMode")))
 	{
 		const int32 Saved = Variable->GetInt();

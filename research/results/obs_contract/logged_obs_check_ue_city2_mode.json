@@ -1,0 +1,39 @@
+{
+  "mass": [
+    {
+      "file": "..\\ue\\cnzoi\\Saved\\PCSP\\Evaluation\\e001e02115d040719ad5cfb7ebbcc203\\run_001_trajectories\\mass_trajectories.jsonl",
+      "rows": 71,
+      "rows_with_obs": 71,
+      "city_mode_rows": 71,
+      "city_rows_off_v3_support": 0,
+      "fallback_rows": 0,
+      "position_rows_checked": 71,
+      "max_abs_error": {
+        "needs": 4.9541568756139576e-05,
+        "time": 8.09845718263702e-10,
+        "position": 2.384185793236071e-08
+      },
+      "max_obs_age_s": 0.0,
+      "slots_outside_0_1": {},
+      "problems": []
+    }
+  ],
+  "actor": {
+    "files": 64,
+    "decisions": 160,
+    "decisions_with_obs": 160,
+    "city_mode_decisions": 160,
+    "city_decisions_off_v3_support": 0,
+    "decisions_replayed": 160,
+    "replay_top1_changed": 0,
+    "max_abs_error": {
+      "needs": 0.0004952130317688042,
+      "time": 8.09845718263702e-10,
+      "logits": 4.9977493286113006e-05
+    },
+    "slots_outside_0_1": {},
+    "problems": []
+  },
+  "ok": true
+}
+

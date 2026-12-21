@@ -90,7 +90,7 @@ struct FPCSPMassHistoryFragment : public FMassFragment
 	/** Consecutive repeats of the newest action, feeding obs[22:24]. */
 	uint8 RepeatRun = 0;
 	/**
-	 * v3 repeat counter over RAW indices, for the `v3_city_1` observation: +1 when
+	 * v3 repeat counter over RAW indices, for the city observation: +1 when
 	 * a decision's raw index equals the previous one, else 0. As in v3 the first
 	 * decision is compared with action 0, and a decision without a model index
 	 * counts as 0. Not read by the legacy encoder.
