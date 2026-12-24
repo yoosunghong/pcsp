@@ -145,7 +145,11 @@ def collect(sessions: list[Path]) -> dict[str, Any]:
         "obs_modes": dict(modes),
         "duration_s": round(max(durations), 1) if durations else 0.0,
     }
-    if len(modes) > 1:
+    # The legacy encoder has one name per path (legacy_actor, legacy_mass);
+    # only a group that mixes legacy and city rows, or two city versions, is
+    # not comparable.
+    legacy = {m for m in modes if str(m).startswith("legacy_")}
+    if len(modes) - len(legacy) > 1 or (legacy and len(modes) > len(legacy)):
         out["warning"] = "rows from more than one encoder; do not compare this group"
     if actor_files:
         actions = Counter(r.get("action", "Unknown") for r in actor_decisions)

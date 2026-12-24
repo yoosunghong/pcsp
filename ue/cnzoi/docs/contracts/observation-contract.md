@@ -101,8 +101,10 @@ shipped city does not guarantee it.
 
 `pcsp.ObservationMode` (default 0). 0 sends the legacy vectors exactly as before.
 1 sends the candidate `v3_city_2` on both the Mass and the Actor path. Rows are
-tagged `"obs_mode":"v3_city_2"`. The candidate is **not adopted**: it has logit
-comparisons and completed headless runs behind it, no behaviour evaluation.
+tagged `"obs_mode":"v3_city_2"`. The candidate is **not adopted** as the
+default (decision 2026-12-24): one rendered 600 s run per mode shows no clear
+behaviour gain, and changing the default would make earlier UE numbers
+legacy-encoding numbers. It stays available as an opt-in mode.
 
 ### `v3_city_2`
 
@@ -149,14 +151,17 @@ them is not in the repo, so these are the candidate's choices, open to change:
 - **Async inference.** Unchanged: the vector is built when the request is
   queued. Its age at apply time is `t - obs_t` in the Mass rows.
 
-Limits found so far (headless, 20 s, seed 17, `Map_PCSPDistrict_Portfolio_Visual`):
+What the runs show (2026-12-24; details and session IDs in `DONE.md`):
 
-- Slot 19 is 0.75 in all 622 city-encoded rows. With a crowd, the three nearest
-  agents are always within one cell, so the slot is constant.
+- On the v3 support: 0 of 4,949 city rows off it in two rendered 600 s runs
+  (Actor 64, Mass 64, seed 17); every legacy row is off it.
+- Slot 19 now takes all four values (Actor 0/0.25/0.5/0.75 = 58/20/4/18%,
+  Mass 49/30/14/6%). Under `v3_city_1` it was 0.75 in all 622 rows.
+- Cost, rendered, 1,024 Mass: observation build plus the city snapshot is
+  36-43 µs per frame in mode 1 against 3-4 µs in mode 0. The linear scan stays;
+  no grid buckets are needed at this count.
 - The values are on the v3 support slot by slot. The joint distribution is not:
   v3 has four agents and eight fixed objects.
-- In mode 1 each Mass decision scans the whole population for its neighbours.
-  The cost was not measured.
 
 ### Comparing the two encodings
 
@@ -173,8 +178,10 @@ Then, from `research/`:
 conda run -n pcsp python scripts/compare_ue_observation_modes.py <session dir> --out results/obs_contract/obs_mode_comparison.json
 ```
 
-Results of 2026-12-20 are in `DONE.md` and
-`research/results/obs_contract/obs_mode_comparison_{legacy,city}_run.json`.
-
-Next: a rendered behaviour run per mode (zone usage, need outcomes, failures),
-then the decision on adopting the candidate and on retraining.
+Results are in `DONE.md` and `research/results/obs_contract/`:
+`obs_mode_comparison_{legacy,city}_run.json` (`v3_city_1`, headless),
+`obs_mode_comparison_city2_run.json` (`v3_city_2`, headless) and
+`obs_mode_comparison_600s_rendered.json` (`v3_city_2`, rendered 600 s).
+Behaviour per mode: `scripts/compare_ue_obs_mode_behavior.py --legacy <dirs>
+--city <dirs>` (`obs_mode_behavior_600s_rendered.json`). Cost per mode:
+`scripts/summarize_ue_obs_cost.py <dirs>` (`obs_cost_mass1024_rendered.json`).

@@ -1,0 +1,63 @@
+{
+  "mass": [
+    {
+      "file": "..\\ue\\cnzoi\\Saved\\PCSP\\Evaluation\\0cd1e40572f44d33a65b3f446041e70f\\run_001_trajectories\\mass_trajectories.jsonl",
+      "rows": 1728,
+      "rows_with_obs": 1728,
+      "city_mode_rows": 0,
+      "city_rows_off_v3_support": 0,
+      "fallback_rows": 0,
+      "position_rows_checked": 1728,
+      "max_abs_error": {
+        "needs": 4.999074935918557e-05,
+        "time": 8.45877329513911e-07,
+        "position": 9.82196242782507e-07
+      },
+      "max_obs_age_s": 0.0,
+      "slots_outside_0_1": {},
+      "problems": []
+    },
+    {
+      "file": "..\\ue\\cnzoi\\Saved\\PCSP\\Evaluation\\a32503a57de84418a71763f866e2a605\\run_001_trajectories\\mass_trajectories.jsonl",
+      "rows": 1697,
+      "rows_with_obs": 1697,
+      "city_mode_rows": 1697,
+      "city_rows_off_v3_support": 0,
+      "fallback_rows": 0,
+      "position_rows_checked": 1697,
+      "max_abs_error": {
+        "needs": 4.997978210452558e-05,
+        "time": 2.850656921626893e-08,
+        "position": 2.384185793236071e-08
+      },
+      "max_obs_age_s": 0.0,
+      "slots_outside_0_1": {},
+      "problems": []
+    }
+  ],
+  "actor": {
+    "files": 128,
+    "decisions": 6782,
+    "decisions_with_obs": 6782,
+    "city_mode_decisions": 3252,
+    "city_decisions_off_v3_support": 0,
+    "decisions_replayed": 6782,
+    "replay_top1_changed": 0,
+    "max_abs_error": {
+      "needs": 0.000499999403953566,
+      "time": 8.587265015735923e-07,
+      "logits": 4.999980926512215e-05
+    },
+    "slots_outside_0_1": {
+      "25": 1878,
+      "27": 1740,
+      "24": 1586,
+      "28": 1971,
+      "30": 1844,
+      "31": 1928,
+      "23": 923
+    },
+    "problems": []
+  },
+  "ok": true
+}

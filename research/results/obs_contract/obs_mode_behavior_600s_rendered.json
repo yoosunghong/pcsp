@@ -1,0 +1,308 @@
+{
+  "legacy": {
+    "sessions": [
+      "696fdc3f49e2435d9069ab8f725e69de",
+      "0cd1e40572f44d33a65b3f446041e70f"
+    ],
+    "obs_modes": {
+      "legacy_actor": 3530,
+      "legacy_mass": 1728
+    },
+    "duration_s": 606.1,
+    "actor": {
+      "agents": 64,
+      "policy_modes": {
+        "HybridPCSP": 64
+      },
+      "decisions": 3530,
+      "interactions": 2440,
+      "failed_moves": 942,
+      "failure_rate": 0.2785,
+      "failure_reasons": {
+        "pathfinding_request_failed": 861,
+        "path_follow_idle_short": 81
+      },
+      "reward_sum": 861.6,
+      "interactions_per_agent": 38.125,
+      "action_share": {
+        "BrowseArea": 0.0156,
+        "CasualLearning": 0.03,
+        "DeepStudy": 0.0813,
+        "EatQuick": 0.0099,
+        "EatSlow": 0.0317,
+        "ExerciseSocial": 0.0028,
+        "ExerciseSolo": 0.0113,
+        "FocusedWork": 0.0881,
+        "HygieneQuick": 0.0748,
+        "LeisureOutdoor": 0.0218,
+        "ObserveCrowd": 0.0125,
+        "PlanningWork": 0.0176,
+        "RestAlone": 0.2813,
+        "RestWithOthers": 0.0822,
+        "SocializeInitiate": 0.2255,
+        "SocializeRespond": 0.0136
+      },
+      "interaction_category_share": {
+        "Eat": 0.041,
+        "Exercise": 0.0164,
+        "Hygiene": 0.0639,
+        "Observe": 0.032,
+        "Rest": 0.4619,
+        "Shop": 0.0197,
+        "Social": 0.1893,
+        "Study": 0.0652,
+        "Work": 0.1107
+      },
+      "needs": {
+        "rows": 3530,
+        "mean_need": 0.2247,
+        "mean_by_need": [
+          0.0658,
+          0.6913,
+          0.2464,
+          0.1041,
+          0.1514,
+          0.2334,
+          0.139,
+          0.1665
+        ],
+        "share_rows_any_need_below_0_2": 0.917,
+        "mean_need_last_100s": 0.1344,
+        "min_need_mean": 0.0482
+      },
+      "decisions_per_100s": {
+        "0-100": 620,
+        "100-200": 554,
+        "200-300": 568,
+        "300-400": 626,
+        "400-500": 568,
+        "500-600": 561,
+        "600-700": 33
+      }
+    },
+    "mass": {
+      "sampled_agents": 16,
+      "sampled_decisions": 1728,
+      "needs_fallback_share": 0.0,
+      "population_totals": {
+        "decisions": 6188,
+        "arrivals": 5498,
+        "route_moves": 2334171,
+        "route_blocked": 639,
+        "obs_builds": 6188
+      },
+      "route_blocked_share": 0.00027,
+      "action_share": {
+        "BrowseArea": 0.0226,
+        "CasualLearning": 0.0405,
+        "DeepStudy": 0.0885,
+        "EatQuick": 0.0139,
+        "EatSlow": 0.0365,
+        "ExerciseSocial": 0.0046,
+        "ExerciseSolo": 0.0162,
+        "FocusedWork": 0.0295,
+        "HygieneQuick": 0.0399,
+        "LeisureOutdoor": 0.0214,
+        "ObserveCrowd": 0.0122,
+        "PlanningWork": 0.0156,
+        "RestAlone": 0.4913,
+        "RestWithOthers": 0.1123,
+        "SocializeInitiate": 0.0422,
+        "SocializeRespond": 0.0127
+      },
+      "decision_category_share": {
+        "Eat": 0.0503,
+        "Exercise": 0.0208,
+        "Hygiene": 0.0399,
+        "Leisure": 0.0214,
+        "Observe": 0.0122,
+        "Rest": 0.6036,
+        "Shop": 0.0226,
+        "Social": 0.055,
+        "Study": 0.1291,
+        "Work": 0.0451
+      },
+      "needs": {
+        "rows": 1728,
+        "mean_need": 0.264,
+        "mean_by_need": [
+          0.0895,
+          0.8981,
+          0.1819,
+          0.1113,
+          0.1165,
+          0.2826,
+          0.1573,
+          0.2751
+        ],
+        "share_rows_any_need_below_0_2": 0.9456,
+        "mean_need_last_100s": 0.1974,
+        "min_need_mean": 0.0224
+      },
+      "decisions_per_100s": {
+        "0-100": 316,
+        "100-200": 287,
+        "200-300": 262,
+        "300-400": 251,
+        "400-500": 268,
+        "500-600": 336,
+        "600-700": 8
+      }
+    }
+  },
+  "city": {
+    "sessions": [
+      "ad6c1c1d20ae4a0dac264c15cd0e986d",
+      "a32503a57de84418a71763f866e2a605"
+    ],
+    "obs_modes": {
+      "v3_city_2": 4949
+    },
+    "duration_s": 601.5,
+    "actor": {
+      "agents": 64,
+      "policy_modes": {
+        "HybridPCSP": 64
+      },
+      "decisions": 3252,
+      "interactions": 2323,
+      "failed_moves": 779,
+      "failure_rate": 0.2511,
+      "failure_reasons": {
+        "path_follow_idle_short": 72,
+        "pathfinding_request_failed": 707
+      },
+      "reward_sum": 790.85,
+      "interactions_per_agent": 36.297,
+      "action_share": {
+        "BrowseArea": 0.0185,
+        "CasualLearning": 0.0335,
+        "DeepStudy": 0.1242,
+        "EatQuick": 0.0111,
+        "EatSlow": 0.0351,
+        "ExerciseSocial": 0.0178,
+        "ExerciseSolo": 0.0268,
+        "FocusedWork": 0.0701,
+        "HygieneQuick": 0.0839,
+        "LeisureOutdoor": 0.0163,
+        "ObserveCrowd": 0.0071,
+        "PlanningWork": 0.0646,
+        "RestAlone": 0.1983,
+        "RestWithOthers": 0.0406,
+        "SocializeInitiate": 0.1839,
+        "SocializeRespond": 0.0683
+      },
+      "interaction_category_share": {
+        "Eat": 0.0439,
+        "Exercise": 0.0405,
+        "Hygiene": 0.0706,
+        "Observe": 0.0263,
+        "Rest": 0.3043,
+        "Shop": 0.022,
+        "Social": 0.2759,
+        "Study": 0.0719,
+        "Work": 0.1446
+      },
+      "needs": {
+        "rows": 3252,
+        "mean_need": 0.2238,
+        "mean_by_need": [
+          0.0656,
+          0.5304,
+          0.275,
+          0.106,
+          0.1778,
+          0.299,
+          0.1624,
+          0.1743
+        ],
+        "share_rows_any_need_below_0_2": 0.9219,
+        "mean_need_last_100s": 0.1256,
+        "min_need_mean": 0.0463
+      },
+      "decisions_per_100s": {
+        "0-100": 606,
+        "100-200": 557,
+        "200-300": 529,
+        "300-400": 514,
+        "400-500": 524,
+        "500-600": 512,
+        "600-700": 10
+      }
+    },
+    "mass": {
+      "sampled_agents": 16,
+      "sampled_decisions": 1697,
+      "needs_fallback_share": 0.0,
+      "population_totals": {
+        "decisions": 5677,
+        "arrivals": 5098,
+        "route_moves": 3433490,
+        "route_blocked": 528,
+        "obs_builds": 5677
+      },
+      "route_blocked_share": 0.00015,
+      "action_share": {
+        "BrowseArea": 0.0194,
+        "CasualLearning": 0.0359,
+        "DeepStudy": 0.089,
+        "EatQuick": 0.0124,
+        "EatSlow": 0.023,
+        "ExerciseSocial": 0.0071,
+        "ExerciseSolo": 0.0147,
+        "FocusedWork": 0.0183,
+        "HygieneQuick": 0.0542,
+        "LeisureOutdoor": 0.0147,
+        "ObserveCrowd": 0.0035,
+        "PlanningWork": 0.0548,
+        "RestAlone": 0.5056,
+        "RestWithOthers": 0.0312,
+        "SocializeInitiate": 0.0796,
+        "SocializeRespond": 0.0365
+      },
+      "decision_category_share": {
+        "Eat": 0.0354,
+        "Exercise": 0.0218,
+        "Hygiene": 0.0542,
+        "Leisure": 0.0147,
+        "Observe": 0.0035,
+        "Rest": 0.5368,
+        "Shop": 0.0194,
+        "Social": 0.1161,
+        "Study": 0.1249,
+        "Work": 0.0731
+      },
+      "needs": {
+        "rows": 1697,
+        "mean_need": 0.27,
+        "mean_by_need": [
+          0.0731,
+          0.797,
+          0.2638,
+          0.1176,
+          0.1312,
+          0.2618,
+          0.1851,
+          0.3306
+        ],
+        "share_rows_any_need_below_0_2": 0.9487,
+        "mean_need_last_100s": 0.1973,
+        "min_need_mean": 0.0217
+      },
+      "decisions_per_100s": {
+        "0-100": 266,
+        "100-200": 288,
+        "200-300": 291,
+        "300-400": 276,
+        "400-500": 282,
+        "500-600": 294
+      }
+    }
+  },
+  "js_divergence_base2": {
+    "actor_action_js": 0.0486,
+    "actor_interaction_category_js": 0.0236,
+    "mass_action_js": 0.04,
+    "mass_category_js": 0.016
+  }
+}

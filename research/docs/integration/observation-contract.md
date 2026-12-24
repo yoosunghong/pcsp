@@ -11,7 +11,7 @@ The deployed `full` policy reads 33 floats produced by
 the ONNX file to Unreal does not make Unreal describe a situation the same way.
 This contract pins the 4-agent case down as data so the difference can be
 reproduced and then closed. For the city map there is a candidate encoding,
-`v3_city_1` (off by default), described in the last section.
+`v3_city_2` (off by default, not adopted), described in the last section.
 
 ## Files
 
@@ -150,14 +150,14 @@ transfer to the 1,024-NPC city, where no 4-agent scene exists.
   `PCSP.ObservationContract.LegacyEncodersMatchPreRefactor`, 0 differences,
   2026-12-20). How the runtime gathers world state before encoding is not
   covered by that test.
-- Whether the candidate city mapping below gives acceptable behaviour. It has
-  not been evaluated beyond logits.
+- Whether the candidate city mapping below gives better behaviour. One
+  rendered 600 s run per mode (one seed) shows no clear gain or loss.
 - Needs initial values, decay and restore amounts, and time units across the
   three paths.
 - The default runtime observation. Both paths still send the legacy vector
   unless `pcsp.ObservationMode 1` is set.
 
-## Candidate city encoding `v3_city_1` (2026-12-20)
+## Candidate city encoding `v3_city_2` (2026-12-24; `v3_city_1` 2026-12-20)
 
 UE `pcsp.ObservationMode 1` turns a city state into the v3 scene "self plus the
 three nearest agents" and writes it with the v3 slot meanings, quantising every
@@ -166,24 +166,41 @@ indices, the Manhattan-nearest zone that maps to one of the eight objects).
 The slot table and the design choices are in
 `ue/cnzoi/docs/contracts/observation-contract.md`.
 
+`v3_city_2` differs from `v3_city_1` only in slot 19: the number of the three
+neighbours within 800 uu (Chebyshev world distance) instead of within one 6x6
+cell, divided by 4. Under `v3_city_1` the slot was 0.75 in all 622 rows.
+
 What is established:
 
 - On the 76 fixture rows it equals the v3 reference vector bit for bit (UE test
   `CityModeMatchesReferenceOnV3Scenes`).
-- On six headless UE sessions (20 s, seed 17, city map; 622 decision rows with
-  both encodings of the same state logged), every `v3_city_1` row lies on the v3
-  per-slot support and every legacy row lies off it
+- Every city-encoded row seen so far lies on the v3 per-slot support and every
+  legacy row lies off it: 622 `v3_city_1` rows (headless, 20 s), 231
+  `v3_city_2` rows (headless, 20 s) and 4,949 `v3_city_2` rows (rendered,
+  600 s, 64 Actor + 64 Mass, seed 17)
   (`scripts/compare_ue_observation_modes.py`,
-  `results/obs_contract/obs_mode_comparison_{legacy,city}_run.json`).
+  `results/obs_contract/obs_mode_comparison_*.json`).
 - With state and persona held fixed, switching the encoding changes the top-1
-  action in 28-56% of rows (mean abs logit delta 1.1-1.4).
+  action in 28-57% of rows.
+- Cost: about 40 µs per frame more at 1,024 Mass, rendered
+  (`results/obs_contract/obs_cost_mass1024_rendered.json`).
+- Behaviour over one 600 s day, seed 17
+  (`scripts/compare_ue_obs_mode_behavior.py`,
+  `results/obs_contract/obs_mode_behavior_600s_rendered.json`): mean need about
+  equal, Actor failed-move rate 27.9% to 25.1%, Actor reward -8%, less Rest and
+  more Social; JS divergence of the action distributions 0.04-0.05. Persona
+  balanced accuracy (`scripts/evaluate_ue_behavior_tiers.py`,
+  `results/obs_contract/behavior_tiers_600s/`): Actor 0.43 to 0.44, Mass 0.36
+  to 0.51 (16 personas).
 
 What is not:
 
-- Behaviour. No rendered run and no outcome metric per mode.
+- A behaviour gain across seeds. Only one seed per mode was run.
 - The joint distribution. Only per-slot support matches; v3 never saw a crowd or
-  more than eight objects. Slot 19 is 0.75 in every city-encoded row.
+  more than eight objects.
 - Retraining. None was done; the deployed checkpoint is unchanged.
 
-A session run in this mode tags its rows `"obs_mode":"v3_city_1"` and must not
-be pooled with legacy sessions.
+Decision (2026-12-24): not adopted as the default. The UE runtime still sends
+the legacy vectors unless `pcsp.ObservationMode 1` is set. A session run in this
+mode tags its rows `"obs_mode":"v3_city_2"` (or `"v3_city_1"` before
+2026-12-24) and must not be pooled with legacy sessions.

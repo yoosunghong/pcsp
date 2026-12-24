@@ -1,0 +1,63 @@
+{
+  "protocol": {
+    "session": "E:\\Github\\pcsp\\ue\\cnzoi\\Saved\\PCSP\\Evaluation\\a32503a57de84418a71763f866e2a605\\run_001_trajectories",
+    "feature_contract": "independent_behavior.action_only.v1",
+    "policy_action_source": "explicit policy_action_index; legacy Actor fallback is argmax of logged logits",
+    "min_decisions": 5,
+    "active_ablation": "unknown",
+    "policy_mode": "unknown"
+  },
+  "tiers": {
+    "actor": {
+      "n_personas": 0,
+      "error": "no eligible trajectories"
+    },
+    "mass": {
+      "n_personas": 16,
+      "decision_count": {
+        "min": 54,
+        "max": 417,
+        "mean": 106.0625
+      },
+      "mean_balanced_accuracy": 0.5055291005291005,
+      "axes": {
+        "E": {
+          "n": 16,
+          "accuracy": 0.5,
+          "balanced_accuracy": 0.5111111111111111,
+          "macro_f1": 0.4583333333333333,
+          "ece_equal_frequency_10": 0.38787986471552516
+        },
+        "N": {
+          "n": 16,
+          "accuracy": 0.375,
+          "balanced_accuracy": 0.3333333333333333,
+          "macro_f1": 0.33968253968253975,
+          "ece_equal_frequency_10": 0.34333953539522355
+        },
+        "A": {
+          "n": 16,
+          "accuracy": 0.5625,
+          "balanced_accuracy": 0.5462962962962963,
+          "macro_f1": 0.5174603174603175,
+          "ece_equal_frequency_10": 0.25498207716042304
+        },
+        "C": {
+          "n": 16,
+          "accuracy": 0.625,
+          "balanced_accuracy": 0.7083333333333334,
+          "macro_f1": 0.7083333333333334,
+          "ece_equal_frequency_10": 0.38903638712977107
+        },
+        "O": {
+          "n": 16,
+          "accuracy": 0.375,
+          "balanced_accuracy": 0.42857142857142855,
+          "macro_f1": 0.39044289044289043,
+          "ece_equal_frequency_10": 0.5093233435204475
+        }
+      }
+    }
+  },
+  "paired": {}
+}
