@@ -14,6 +14,7 @@ Project docs for the UE5 side of PCSP. See `PLAN.md` for the active task roadmap
 | [guides/next-steps.ko.md](guides/next-steps.ko.md) | Handoff (Korean): state after the UE 5.9 migration, remaining P0 work, prerequisites, commands |
 | [guides/phase1-editor-setup.md](guides/phase1-editor-setup.md) | Phase 1 editor bootstrap |
 | [guides/portfolio-editor-setup.md](guides/portfolio-editor-setup.md) | Portfolio map and capture configuration |
+| [guides/victorian-city.md](guides/victorian-city.md) | Visual district geometry, materials, generation and verification |
 | [guides/demo-hud-widgets.md](guides/demo-hud-widgets.md) | UMG HUD and zone-overlay authoring |
 | [portfolio/README.md](portfolio/README.md) | UE5 portfolio engineering roadmap and artifact index |
 | [portfolio/mass-1024-scaling.md](portfolio/mass-1024-scaling.md) | Measured Actor/NavMesh ceiling, all-Mass implementation, and 1,024-NPC scaling evidence |

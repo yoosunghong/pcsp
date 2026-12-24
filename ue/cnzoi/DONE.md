@@ -2,6 +2,50 @@
 
 Use this file to record completed UE5 work, important implementation decisions, generated artifact paths, failed attempts, and follow-up requirements.
 
+## 2026-12-25 - Victorian Visual district
+
+- Retired 2,093 Dieselpunk packages, 44 city material and PCG packages, the
+  unused `BP_Plane` wrapper for the old astronomy base, and 154 World Partition
+  actor packages. The UE registry identified the Visual map and that wrapper
+  as the external users. A final binary search under Content found no old
+  package paths or KB3D_DPK references.
+- Baked 27 original meshes and six materials under `Content/PCSP/Victoria`.
+  See [the editing guide](docs/guides/victorian-city.md). The default map
+  retains its block surfaces, bridges and simulation actors. The new district
+  has 45 playable-area buildings, a perimeter skyline, an astronomical tower,
+  268 trees, 101 street props and 29 rail spans. The selected rooftop view
+  is the Visual map's PlayerStart. No policy, schema or model changes.
+- The commandlet lacks a renderer in NullRHI. Removed the explicit shader
+  compile from the bake and checked materials in the rendered editor.
+  Early game screenshots caught pending shaders. Use the editor captures
+  after loading finishes. First use on a cold cache also builds distance fields.
+  The commandlet left old external actor files on disk after actor deletion.
+  Removed verified stale packages, then checked a fresh map load.
+- A first run had failed routes. The navigation bounds stopped at Y 29,870 cm
+  before the northern blocks. Moved the volume centre to Y 11,200 cm.
+  Rendered smoke after correction, before the last roof and foliage pass,
+  at 1600x900, seed 17, 10 s, 1,024 Mass agents, all moved over 1 m,
+  433 arrivals, zero failed routes and zero inference failures. The audit
+  found 1,063 overlapping pair samples. Crowd separation remains open.
+  Local results in `Saved/PCSP/Evaluation/dec20260000000000000000000000003/`.
+- Final regeneration and fresh-load validation passed in UE 5.9.
+  `Saved/victoria-audit.json` records 118 zones, 1,704 slots, 457 obstacle
+  footprints and no blocked slots at 105 cm. Logs in `Saved/Logs/finalbake.log`
+  and `Saved/Logs/finalaudit.log`. A packaged build and long run remain untested.
+- The 1920x1080 editor captures are in `Saved/Final*.png` with the rooftop
+  view copied to `docs/guides/victorian-city.png`. On the final geometry the
+  10 s NullRHI run (series ending 0004) recorded 519 arrivals, one failed
+  route attempt, 1,959 overlapping pair samples and no inference failures.
+  Its MCP listener could not bind because the capture editor owned port 8000.
+  The simulation completed. Use a separate port for concurrent processes.
+- Final rendered repeat on port 8035, series
+  `Saved/PCSP/Evaluation/dec20260000000000000000000000005/`, completed with
+  zero engine log errors. Over the 10 s measurement it logged 2,112 decisions
+  and no inference failures. Navigation samples including startup recorded
+  1,024 agents moving over 1 m, 416 arrivals, one failed route attempt and
+  1,604 overlapping pair samples. The short run does not establish full
+  reachability or crowd separation. Game capture in `Saved/Victoria05.png`.
+
 ## 2026-12-24 - City observation `v3_city_2`: slot 19, cost and 600 s behaviour
 
 - Slot 19 is now the number of the three nearest agents within
@@ -2234,3 +2278,38 @@ the batch variant. Final 1280x720 screenshot inspected; no table/footer overlap.
   IoStore stage. The resulting package completed a 12.9-second unattended launch
   with exit code 0. A physical rendered click remains the final manual acceptance
   because NullRHI cannot exercise OS-to-Slate pointer routing.
+
+## 2026-12-25 - Victorian street detail, lighting and weather
+
+- The Visual district now uses 34 original static meshes, nine materials
+  and one weather parameter collection under `Content/PCSP/Victoria`. The
+  16 playable blocks contain 74 buildings, 27 flower stalls and 26 cafés.
+  Added modeled bays, window surrounds, chimney pots, ironwork, bridge
+  decoration, 36 chimney plumes, two ridges and an extended skyline.
+  Interaction markers remain editable and are hidden in game.
+- `tools/victorian_materials.py` builds the surface shaders, wind, steam
+  and post-process effect. `MPC_VictoriaWeather.Rain` defaults to -1
+  for a four-minute automatic cycle. Rain uses screen-space streaks,
+  reflective wet paving, ripples, foliage gusts and atmospheric tint.
+  See [controls and limitations](docs/guides/victorian-city.md).
+- The first rendered material check caught a reserved HLSL identifier
+  that NullRHI missed. Fixed it and removed the repeated horizontal bands
+  in the initial rain shader. The first partial placement of the ridges
+  missed the Steam mesh in its input dictionary. Loaded the existing mesh
+  and repeated placement successfully in `Saved/Logs/v4place2.log`.
+- Rendered game check before final non-colliding terrain and steam tweaks,
+  seed 17, 10 s with 1,024 Mass entities. All moved over 100 cm, with
+  408 arrivals, one blocked route attempt and 1,610 overlapping pair
+  samples. See `Saved/PCSP/Evaluation/dec20260000000000000000000000006`.
+  Agent separation and long-run travel still need work. No policy,
+  inference, affordance or observation contract changes.
+- Final fresh-load validation passed with 796 generated actors, 144
+  retained surfaces, 118 zones and 1,704 slots. No slot was blocked by
+  the 539 audited footprints at 105 cm. Logs in `Saved/Logs/v4verify.log`
+  and `Saved/Logs/V4finalviews.log`. Captured 16 views at 1920x1080
+  without shader compilation errors. The final rendered game run at
+  1600x900 in `Saved/Logs/Victoria07.log` recorded 413 arrivals, one
+  failed route and 1,630 overlapping pair samples over 12 sampled frames.
+  All 1,024 agents moved more than one metre. The minimum pair distance
+  was zero. Trajectories in `Saved/PCSP/Evaluation/dec20260000000000000000000000007`.
+  No packaged build or sustained profiling in this pass.

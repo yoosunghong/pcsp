@@ -34,6 +34,20 @@ Movement is an execution detail, not a policy action. The policy should output s
 
 ## Current Portfolio Focus
 
+### Victorian Visual district (2026-12-25)
+
+- [x] Replace the previous city kit and its PCG volumes with original baked
+      meshes and materials in `/Game/PCSP/Victoria`. Keep the 16-block layout,
+      three road bridges and 118 affordance zones. The active editing and
+      validation guide is [Victorian canal district](docs/guides/victorian-city.md).
+- [x] Recenter navigation coverage on the full north-south span and check
+      movement in a rendered 1,024-entity session.
+- [x] Refine the Visual map with relief façades, shopfront infill, masked
+      foliage, reflective canal shading, a passing shower, and animated steam.
+      Use `tools/capture_victorian_city.py` for paired dry and wet captures.
+- [ ] Profile the district in a packaged build and check longer crowd runs.
+      Previous district performance figures apply to the old scene only.
+
 ### Improvement plan P0: observation contract and public evidence (2026-12-19, built 2026-12-20)
 
 - [x] Add `PCSPObservationContract` (v3 reference encoder plus the two legacy
@@ -210,7 +224,7 @@ The legacy city flow fields are disabled by default. Mass movement now requires
 a built NavMesh covering the spawner, roads, and interaction slots. Research
 observation/action/export contracts remain unchanged.
 
-### Dieselpunk Visual district (2026-09-03)
+### Retired Dieselpunk Visual district (2026-09-03)
 
 - [x] Author an eastern four-block district in
       `Map_PCSPDistrict_Portfolio_Visual` through the official Unreal MCP:
@@ -239,7 +253,7 @@ observation/action/export contracts remain unchanged.
       final viewport showed about 0.8-1.3 GB over budget. Profile geometry and
       evaluate Nanite/LOD/proxies and streaming before claiming smooth editing.
 
-Current PCG editing guide: [dieselpunk-city-pcg.md](docs/portfolio/dieselpunk-city-pcg.md).
+Historical PCG editing guide: [dieselpunk-city-pcg.md](docs/portfolio/dieselpunk-city-pcg.md).
 NPC destination editing guide: [dieselpunk-city-affordances.md](docs/portfolio/dieselpunk-city-affordances.md).
 Road and bridge routing guide: [dieselpunk-city-navigation.md](docs/portfolio/dieselpunk-city-navigation.md).
 Rendering optimization audit: [dieselpunk-city-rendering-optimization.md](docs/portfolio/dieselpunk-city-rendering-optimization.md).
