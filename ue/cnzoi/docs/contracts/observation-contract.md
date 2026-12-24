@@ -17,14 +17,14 @@ Specification, scenes and current numbers:
 | `Source/cnzoi/PCSP/Private/Inference/PCSPObservationContract.cpp` | Implementation and fixture loader |
 | `Source/cnzoi/Tests/PCSPObservationContractTests.cpp` | Automation tests and scene adapters |
 | `Source/cnzoi/Tests/PCSPNNELogitsTests.cpp` | UE NNE logits against the stored ONNX logits |
-| `Source/cnzoi/Tests/PCSPCityObservationTests.cpp` | Candidate city encoder `v3_city_1` |
+| `Source/cnzoi/Tests/PCSPCityObservationTests.cpp` | Candidate city encoder `v3_city_2` |
 
 | Encoder | What it is |
 | --- | --- |
 | `BuildReferenceObservation` | v3-base contract, mirrored from `MiniInzoiV3Env._make_obs` |
 | `BuildLegacyMassObservation` | What `UPCSPMassSimulationProcessor` sends. The processor now calls this function |
 | `BuildLegacyActorObservation` | What `UPCSPObservationComponent::BuildObservation` sends. The component now calls this function |
-| `BuildCityObservation` | Candidate `v3_city_1`, sent by both paths only under `pcsp.ObservationMode 1` |
+| `BuildCityObservation` | Candidate `v3_city_2`, sent by both paths only under `pcsp.ObservationMode 1` |
 
 Moving the two legacy layouts into pure functions is meant to be
 behaviour-preserving: the processor and component still gather the same world
@@ -100,23 +100,29 @@ shipped city does not guarantee it.
 ## Mode switch
 
 `pcsp.ObservationMode` (default 0). 0 sends the legacy vectors exactly as before.
-1 sends the candidate `v3_city_1` on both the Mass and the Actor path. Rows are
-tagged `"obs_mode":"v3_city_1"`. The candidate is **not adopted**: it has logit
-comparisons and completed headless runs behind it, no behaviour evaluation.
+1 sends the candidate `v3_city_2` on both the Mass and the Actor path. Rows are
+tagged `"obs_mode":"v3_city_2"`. The candidate is **not adopted** as the
+default (decision 2026-12-24): one rendered 600 s run per mode shows no clear
+behaviour gain, and changing the default would make earlier UE numbers
+legacy-encoding numbers. It stays available as an opt-in mode.
 
-### `v3_city_1`
+### `v3_city_2`
+
+`v3_city_2` (2026-12-21) replaced `v3_city_1` (2026-12-20). Only slot 19 changed;
+see "Slot 19" below. Sessions tagged `v3_city_1` stay readable by the research
+scripts but are a different encoding and are not pooled with `v3_city_2`.
 
 The city state is turned into the 4-agent v3 scene "self plus the three nearest
 agents" and written with the v3 slot meanings. Every slot is quantised to a
 value v3 training can produce.
 
-| Slots | v3 meaning | `v3_city_1` source |
+| Slots | v3 meaning | `v3_city_2` source |
 | --- | --- | --- |
 | 0-1 | cell / 5 | position in the district frame (bounding box of zone locations) -> 6x6 cell / 5 |
 | 2 | hour / 23 | 600 s day -> hour 0..23 / 23 |
 | 3-10 | needs | needs clamped to [0,1] |
 | 11-18 | one-hot of the Manhattan-nearest object | Manhattan-nearest zone whose category maps to a v3 object; lower object index on a tie; all-zero only if the map has no such zone |
-| 19 | nearby agents / 4 | how many of the three neighbours are within one cell (Chebyshev) / 4 |
+| 19 | nearby agents / 4 | how many of the three neighbours are within `CityNearbyRadius` = 800 uu (Chebyshev, world units) / 4 |
 | 20-21 | flags on own previous raw action | raw model index of the previous decision (6, 7, 14 social; 7 respond) |
 | 22-23 | repeat / 6, novelty / 20 | run of equal raw indices, capped at 6 and 20 |
 | 24-32 | other three agents: cell / 5, cell / 5, raw action / 19 | the three nearest agents in stable order |
@@ -134,18 +140,28 @@ them is not in the repo, so these are the candidate's choices, open to change:
 - **No raw action** (first decision, needs fallback, BTOnly): written as 0,
   v3's initial last action. The raw repeat counter follows the v3 rule,
   including comparing the first decision with action 0.
+- **Slot 19.** v3 counts the other agents within one cell (Chebyshev). Here one
+  v3 cell is mapped to the interaction radius, 800 uu: the default
+  `UPCSPSocialContextComponent::PerceptionRadius` and the Mass neighbourhood
+  radius the HUD shows. The callers pass each neighbour's Chebyshev world
+  distance (`FCityNeighbor::ChebyshevDistance`); unset or NaN counts as far.
+  The values stay {0, 0.25, 0.5, 0.75}. The 76-row reference test lays the v3
+  scene out with one cell = 800 uu, so it still matches bit for bit.
 - **Time.** Hour of the existing 600 s day; the day length is not changed.
 - **Async inference.** Unchanged: the vector is built when the request is
   queued. Its age at apply time is `t - obs_t` in the Mass rows.
 
-Limits found so far (headless, 20 s, seed 17, `Map_PCSPDistrict_Portfolio_Visual`):
+What the runs show (2026-12-24; details and session IDs in `DONE.md`):
 
-- Slot 19 is 0.75 in all 622 city-encoded rows. With a crowd, the three nearest
-  agents are always within one cell, so the slot is constant.
+- On the v3 support: 0 of 4,949 city rows off it in two rendered 600 s runs
+  (Actor 64, Mass 64, seed 17); every legacy row is off it.
+- Slot 19 now takes all four values (Actor 0/0.25/0.5/0.75 = 58/20/4/18%,
+  Mass 49/30/14/6%). Under `v3_city_1` it was 0.75 in all 622 rows.
+- Cost, rendered, 1,024 Mass: observation build plus the city snapshot is
+  36-43 µs per frame in mode 1 against 3-4 µs in mode 0. The linear scan stays;
+  no grid buckets are needed at this count.
 - The values are on the v3 support slot by slot. The joint distribution is not:
   v3 has four agents and eight fixed objects.
-- In mode 1 each Mass decision scans the whole population for its neighbours.
-  The cost was not measured.
 
 ### Comparing the two encodings
 
@@ -162,8 +178,10 @@ Then, from `research/`:
 conda run -n pcsp python scripts/compare_ue_observation_modes.py <session dir> --out results/obs_contract/obs_mode_comparison.json
 ```
 
-Results of 2026-12-20 are in `DONE.md` and
-`research/results/obs_contract/obs_mode_comparison_{legacy,city}_run.json`.
-
-Next: a rendered behaviour run per mode (zone usage, need outcomes, failures),
-then the decision on adopting the candidate and on retraining.
+Results are in `DONE.md` and `research/results/obs_contract/`:
+`obs_mode_comparison_{legacy,city}_run.json` (`v3_city_1`, headless),
+`obs_mode_comparison_city2_run.json` (`v3_city_2`, headless) and
+`obs_mode_comparison_600s_rendered.json` (`v3_city_2`, rendered 600 s).
+Behaviour per mode: `scripts/compare_ue_obs_mode_behavior.py --legacy <dirs>
+--city <dirs>` (`obs_mode_behavior_600s_rendered.json`). Cost per mode:
+`scripts/summarize_ue_obs_cost.py <dirs>` (`obs_cost_mass1024_rendered.json`).

@@ -53,15 +53,29 @@
             (`results/obs_contract/obs_mode_comparison_*.json`): all 622
             `v3_city_1` rows on the v3 support, all legacy rows off it, top-1
             changed in 28-56% of rows. Slot 19 is constant (0.75) in the city.
-      - [ ] Decide whether `v3_city_1` is adopted: needs a rendered behaviour
-            run per mode, and a decision on retraining with city-like scenes
-            (crowd size, many zones), since only the marginal support matches.
+      - [x] Decide whether `v3_city_1` is adopted (2026-12-24): **not adopted
+            as the default, kept opt-in** as `v3_city_2` (slot 19 counts
+            neighbours within 800 uu instead of one 6x6 cell; it was constant).
+            Rendered 600 s, 64 agents, seed 17, one run per mode
+            (`results/obs_contract/obs_mode_behavior_600s_rendered.json`,
+            `obs_mode_comparison_600s_rendered.json`, `behavior_tiers_600s/`):
+            0 of 4,949 city rows off the v3 support, mean need about equal,
+            Actor failed-move rate 27.9% to 25.1%, Actor reward -8%, persona
+            balanced accuracy Actor 0.43 to 0.44, Mass 0.36 to 0.51 (16
+            personas). Cost about 40 µs per frame at 1,024 Mass
+            (`obs_cost_mass1024_rendered.json`). One seed shows no behaviour
+            gain, and a new default would make earlier UE numbers
+            legacy-encoding numbers. UE sessions are listed in
+            `ue/cnzoi/DONE.md`.
+      - [ ] Retraining with city-like scenes (crowd size, many zones): only the
+            per-slot support matches; the joint distribution differs from v3
+            (four agents, eight objects). Open, not started.
       Contract status: v3 observation schema, action ontology, export format and
       checkpoints are **unchanged**; no retraining was done. The default runtime
       still sends the legacy vectors, so results from before and after this
       step are comparable. A session run with `pcsp.ObservationMode 1` carries
-      `"obs_mode":"v3_city_1"` in its rows and must not be pooled with legacy
-      sessions.
+      `"obs_mode":"v3_city_2"` (`"v3_city_1"` before 2026-12-24) in its rows
+      and must not be pooled with legacy sessions.
 
 - [x] Separate UE portfolio evaluation into persona effects, whole execution
       stacks, and inference scheduling / fixed-input replay (2026-09-05).

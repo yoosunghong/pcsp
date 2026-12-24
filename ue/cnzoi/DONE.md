@@ -2,6 +2,77 @@
 
 Use this file to record completed UE5 work, important implementation decisions, generated artifact paths, failed attempts, and follow-up requirements.
 
+## 2026-12-24 - City observation `v3_city_2`: slot 19, cost and 600 s behaviour
+
+- Slot 19 is now the number of the three nearest agents within
+  `CityNearbyRadius` = 800 uu (Chebyshev world distance; the default
+  `UPCSPSocialContextComponent::PerceptionRadius` and the HUD neighbourhood
+  radius), divided by 4. Unset or NaN distances count as far. The candidate is
+  renamed `v3_city_2`; `v3_city_1` rows stay readable by the research scripts.
+  The 76 v3 fixture rows pass a cell distance of 800 uu per cell, so
+  `CityModeMatchesReferenceOnV3Scenes` stays bit-exact. Tests `PCSP.*` 17/17.
+- Mass `mass_stats` windows now carry `obs_mode`, `obs_builds`, `obs_us_mean`
+  and `city_snapshot_us`.
+- Headless check (`-nullrhi`, 20 s, seed 17;
+  `research/results/obs_contract/{logged_obs_check_ue_city2_mode,obs_mode_comparison_city2_run}.json`):
+  0 city rows off the v3 support, Actor logits replay within 5.0e-5, top-1
+  changed in 34% of rows on both paths.
+- Cost (rendered, 1,024 Mass, 60 s, seed 17;
+  `research/results/obs_contract/obs_cost_mass1024_rendered.json`):
+
+  | Mode | Path | Session | fps | p95 ms | Obs build µs | Obs + snapshot µs/frame |
+  | --- | --- | --- | ---: | ---: | ---: | ---: |
+  | legacy | sync | `4a8853fd78e642e28cfa3232750897c3` | 57.5 | 27.8 | 1.1 | 4.1 |
+  | legacy | async | `2c8718f2673b4367826b9f5b0e0f7c57` | 58.6 | 26.7 | 0.9 | 3.0 |
+  | `v3_city_2` | sync | `00ca5169cd124a0186f090ceae79cf6b` | 54.7 | 28.3 | 7.5 | 42.9 |
+  | `v3_city_2` | async | `6f01ca938aac4ac88e0d27286dc515a4` | 59.3 | 25.3 | 6.2 | 35.6 |
+
+  The city encoder costs about 40 µs per frame more, 0.2% of a 17 ms frame.
+  The fps differences are within what one seed shows. The linear neighbour
+  scan stays.
+- Failed attempt: the first cost pair (2026-12-21) ran while about 25 stale
+  `unity mcp` processes kept WMI busy (WmiPrvSE at 4-5 cores). Mode 0 gave
+  23 fps, mode 1 sync 2.7 fps. Those runs were discarded.
+- Behaviour (rendered, 64 agents, 600 s = one day, seed 17, both encodings
+  logged; `research/results/obs_contract/obs_mode_behavior_600s_rendered.json`,
+  `obs_mode_comparison_600s_rendered.json`, `logged_obs_check_ue_600s_rendered.json`,
+  `behavior_tiers_600s/`). Sessions: legacy Actor
+  `696fdc3f49e2435d9069ab8f725e69de`, legacy Mass
+  `0cd1e40572f44d33a65b3f446041e70f`, city Actor
+  `ad6c1c1d20ae4a0dac264c15cd0e986d`, city Mass
+  `a32503a57de84418a71763f866e2a605`.
+
+  | Measure | Legacy | `v3_city_2` |
+  | --- | ---: | ---: |
+  | City rows off the v3 support | - | 0 of 4,949 |
+  | Legacy rows off the v3 support | all | all |
+  | Actor decisions / interactions | 3,530 / 2,440 | 3,252 / 2,323 |
+  | Actor failed-move rate | 27.9% | 25.1% |
+  | Actor reward sum | 861.6 | 790.9 |
+  | Actor interactions: Rest / Social / Work / Exercise | 46 / 19 / 11 / 2% | 30 / 28 / 14 / 4% |
+  | Mass decisions: Rest / Social / Work | 60 / 6 / 5% | 54 / 12 / 7% |
+  | Mean need, Actor (last 100 s) | 0.225 (0.134) | 0.224 (0.126) |
+  | Mean need, Mass (last 100 s) | 0.264 (0.197) | 0.270 (0.197) |
+  | Persona balanced accuracy, Actor (64) | 0.428 | 0.445 |
+  | Persona balanced accuracy, Mass (16) | 0.362 | 0.506 |
+
+  JS divergence between the modes (base 2): Actor action 0.049, Actor
+  interaction category 0.024, Mass action 0.040, Mass category 0.016. Same
+  state and persona through both encodings: top-1 changed in 34% (Mass) and
+  57% (Actor) of rows. Every hour 0..23 occurs. Chance balanced accuracy is
+  0.33.
+- Not attributable: the Actor 64 fps (77 legacy, 52 city). Both runs built both
+  encodings every decision (`TrajectoryLogObservations 2`), so the encoder work
+  was the same; the Mass runs drifted between 47 and 134 fps over the day with
+  process CPU, which points to machine load.
+- Not shown: more than one seed, and retraining. The joint distribution still
+  differs from v3 (four agents, eight objects).
+- Decision: not adopted as the default. `pcsp.ObservationMode` stays 0 and the
+  candidate code stays, opt-in with `pcsp.ObservationMode 1`. One seed shows no
+  behaviour gain; a new default would make every earlier UE performance and
+  behaviour number a legacy-encoding number; and the remaining gap (joint
+  distribution) needs retraining, which is `research/` work.
+
 ## 2026-12-20 - Candidate city observation mode `v3_city_1`
 
 - `pcsp.ObservationMode` (default 0 = legacy). 1 sends the candidate vector

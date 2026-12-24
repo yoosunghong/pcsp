@@ -16,7 +16,7 @@ static TAutoConsoleVariable<int32> CVarPCSPTrajectoryLogObservations(
 static TAutoConsoleVariable<int32> CVarPCSPObservationMode(
 	TEXT("pcsp.ObservationMode"), 0,
 	TEXT("Encoder for the policy observation: 0 = legacy (legacy_mass / legacy_actor), ")
-	TEXT("1 = candidate v3_city_1 (v3 slot meanings on a self-plus-three-nearest scene)."),
+	TEXT("1 = candidate v3_city_2 (v3 slot meanings on a self-plus-three-nearest scene)."),
 	ECVF_Default);
 
 namespace PCSPObservationContract
@@ -295,6 +295,11 @@ namespace PCSPObservationContract
 		return FMath::Clamp(static_cast<int32>(DayFraction * (LastHourOfDay + 1)), 0, LastHourOfDay);
 	}
 
+	double CityChebyshevDistance(const FVector2D& A, const FVector2D& B)
+	{
+		return FMath::Max(FMath::Abs(A.X - B.X), FMath::Abs(A.Y - B.Y));
+	}
+
 	int32 CityRawAction(const int32 RawActionIndex)
 	{
 		return RawActionIndex >= 0 && RawActionIndex < NumRawActions ? RawActionIndex : 0;
@@ -375,8 +380,9 @@ namespace PCSPObservationContract
 			NeighborCells[Index] = FIntPoint(CityGridCell(Neighbor.UnitPosition.X),
 				CityGridCell(Neighbor.UnitPosition.Y));
 			NeighborActions[Index] = CityRawAction(Neighbor.LastRawAction);
-			const FIntPoint Delta = NeighborCells[Index] - SelfCell;
-			if (FMath::Max(FMath::Abs(Delta.X), FMath::Abs(Delta.Y)) <= 1) { ++Nearby; }
+			// v3: within one cell (Chebyshev). Here one cell is CityNearbyRadius of
+			// world distance; the comparison is false for NaN, which counts as far.
+			if (Neighbor.ChebyshevDistance <= CityNearbyRadius) { ++Nearby; }
 		}
 		const int32 LastRawAction = CityRawAction(Inputs.LastRawAction);
 		const int32 Run = FMath::Max(0, Inputs.RawRepeatRun);

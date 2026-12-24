@@ -81,10 +81,20 @@ Movement is an execution detail, not a policy action. The policy should output s
       v3 training support, every legacy row is outside it; top-1 changes in
       28-56% of rows. Known weakness: slot 19 is 0.75 in every city row.
       No behaviour run, no retraining; the candidate is not adopted.
-- [ ] Decide whether `v3_city_1` is adopted: settle the slot 19 definition,
-      measure the neighbour scan cost in mode 1, and compare rendered behaviour
-      per mode over at least one 600 s day. Steps and done condition are in
-      `docs/guides/next-steps.ko.md`, item 5.
+- [x] Decide whether `v3_city_1` is adopted (2026-12-24): **not adopted as the
+      default; kept opt-in** as `v3_city_2` (`pcsp.ObservationMode 1`).
+      Slot 19 now counts neighbours within 800 uu (it was constant 0.75).
+      Cost, rendered 1,024 Mass: about 40 µs per frame more
+      (`research/results/obs_contract/obs_cost_mass1024_rendered.json`).
+      Rendered 600 s, 64 agents, seed 17 (sessions `696fdc3f...`, `0cd1e405...`,
+      `ad6c1c1d...`, `a32503a5...`; `obs_mode_behavior_600s_rendered.json`):
+      0 of 4,949 city rows off the v3 support, needs about equal, Actor
+      failed-move rate 27.9% to 25.1%, Actor reward -8%, persona balanced
+      accuracy not lower. Reasons to keep the default: one seed does not show
+      a behaviour gain, a new default would make every earlier UE number a
+      legacy-encoding number, and the joint input distribution still differs
+      from v3, which is a retraining question for `research/`. Details in
+      `DONE.md` (2026-12-24).
 - [x] Replace the README link to the untracked `PORTFOLIO.md`; record the three
       quoted measurements with conditions in
       `docs/validation/measurement-provenance.md`.
@@ -93,7 +103,7 @@ Movement is an execution detail, not a policy action. The policy should output s
 
 The research API contract, v3 observation schema, action ontology, export
 format and checkpoints are unchanged, and the default runtime observation is
-unchanged. `v3_city_1` is a UE-side candidate encoding, off by default; sessions
+unchanged. `v3_city_2` is a UE-side candidate encoding, off by default; sessions
 run with it are not comparable with legacy sessions. `research/PLAN.md` carries
 the matching entry.
 

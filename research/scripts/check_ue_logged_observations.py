@@ -3,8 +3,8 @@
 Since 2026-12-20 the UE runtime writes the 33-float vector it gave the policy
 into every Actor decision row (`agent_*.jsonl`) and every sampled Mass decision
 row (`mass_trajectories.jsonl`) as `"obs"`, with `"obs_mode"` naming the encoder
-(`legacy_actor`, `legacy_mass`, or the candidate `v3_city_1` under
-`pcsp.ObservationMode 1`). Mass rows also carry `"obs_t"`, the time the vector
+(`legacy_actor`, `legacy_mass`, or under `pcsp.ObservationMode 1` the candidate
+city encoding: `v3_city_2` since 2026-12-21, `v3_city_1` before). Mass rows also carry `"obs_t"`, the time the vector
 was built.
 
 This script answers one question: is the logged vector really the one the policy
@@ -15,7 +15,7 @@ used?  It checks, per row,
     (needs, time of day, and for Mass the district-normalised position);
   * for Actor rows, which also log the logits, that pushing the logged vector
     and the row's persona through the exported ONNX model reproduces them;
-  * for `v3_city_1` rows, that every slot holds a value v3 training can produce.
+  * for city-mode rows, that every slot holds a value v3 training can produce.
 
 It does not judge whether the vector matches the v3 training contract; that is
 `compare_obs_contract_ue.py`.
@@ -55,7 +55,10 @@ MASS_NEEDS_TOL = 5.1e-5
 TIME_SLOT_TOL = 0.00051 / DAY_SECONDS + 1e-7
 MASS_POSITION_TOL = 1e-5
 LOGITS_TOL = 1e-3
-CITY_MODE = "v3_city_1"
+# Candidate city encodings, oldest first. v3_city_2 changed only slot 19 (neighbours
+# within the 800 uu interaction radius instead of within one 6x6 cell); both keep
+# every slot on the v3 support, so both are checked the same way here.
+CITY_MODES = ("v3_city_1", "v3_city_2")
 GRID = 6
 
 
@@ -110,8 +113,8 @@ def valid_obs(row: dict[str, Any], mode: str, problems: list[str], where: str) -
     if obs is None:
         problems.append(f"{where}: no obs field")
         return None
-    if row.get("obs_mode") not in (mode, CITY_MODE):
-        problems.append(f"{where}: obs_mode {row.get('obs_mode')!r}, expected {mode!r} or {CITY_MODE!r}")
+    if row.get("obs_mode") not in (mode, *CITY_MODES):
+        problems.append(f"{where}: obs_mode {row.get('obs_mode')!r}, expected {mode!r} or one of {CITY_MODES}")
         return None
     if len(obs) != OBS_DIM or any(v is None or not math.isfinite(v) for v in obs):
         problems.append(f"{where}: obs is not {OBS_DIM} finite floats")
@@ -140,7 +143,7 @@ def check_mass(path: Path) -> dict[str, Any]:
         ages.append(age)
         if age < -1e-6:
             problems.append(f"{where}: obs_t {row['obs_t']} is after t {row['t']}")
-        city = row["obs_mode"] == CITY_MODE
+        city = row["obs_mode"] in CITY_MODES
         if city:
             city_rows += 1
             violations = v3_support_violations(obs)
@@ -219,7 +222,7 @@ def check_actor(paths: list[Path], session, table: PersonaTable) -> dict[str, An
                 continue
             with_obs += 1
             worst["needs"] = max(worst["needs"], float(np.abs(obs[3:11] - np.asarray(row["needs"])).max()))
-            if row["obs_mode"] == CITY_MODE:
+            if row["obs_mode"] in CITY_MODES:
                 city_rows += 1
                 violations = v3_support_violations(obs)
                 if violations:

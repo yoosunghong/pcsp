@@ -1,4 +1,8 @@
-"""Compare the legacy and the candidate `v3_city_1` observation on the same UE states.
+"""Compare the legacy and the candidate city observation on the same UE states.
+
+The city encoding is `v3_city_2` since 2026-12-21 (`v3_city_1` before; see
+`check_ue_logged_observations.CITY_MODES`). Rows of both versions are read; the
+summary names the versions it saw under "city_modes".
 
 With `pcsp.TrajectoryLogObservations 2` a decision row carries two encodings of
 one world state: `"obs"` (the vector the policy was given) and `"obs_alt"` (the
@@ -35,7 +39,7 @@ sys.path.insert(0, str(ROOT))
 
 from scripts.build_obs_contract_fixture import UE_ONNX, UE_TABLE, onnx_logits, onnx_session  # noqa: E402
 from scripts.check_ue_logged_observations import (  # noqa: E402
-    CITY_MODE,
+    CITY_MODES,
     OBS_DIM,
     read_jsonl,
     v3_support_violations,
@@ -75,11 +79,13 @@ def _add(rows: list[dict[str, Any]], row: dict[str, Any], policy_mode: str | Non
         skipped["no_pair"] += 1
         return
     modes = {row.get("obs_mode"): obs, row.get("obs_alt_mode"): alt}
-    legacy = [m for m in modes if m != CITY_MODE]
-    if CITY_MODE not in modes or len(legacy) != 1:
+    legacy = [m for m in modes if m not in CITY_MODES]
+    city = [m for m in modes if m in CITY_MODES]
+    if len(city) != 1 or len(legacy) != 1:
         skipped["unexpected_modes"] += 1
         return
-    rows.append({"legacy": modes[legacy[0]], "city": modes[CITY_MODE], "legacy_mode": legacy[0],
+    rows.append({"legacy": modes[legacy[0]], "city": modes[city[0]], "legacy_mode": legacy[0],
+                 "city_mode": city[0],
                  "sent": row["obs_mode"], "persona_id": row["persona_id"], "policy_mode": policy_mode})
 
 
@@ -107,6 +113,7 @@ def compare_tier(rows: list[dict[str, Any]], session, table: PersonaTable) -> di
     summary: dict[str, Any] = {
         "rows": len(rows),
         "legacy_mode": sorted({r["legacy_mode"] for r in rows}),
+        "city_modes": sorted({r["city_mode"] for r in rows}),
         "sent_to_policy": dict(Counter(r["sent"] for r in rows)),
         "legacy": slot_stats(legacy),
         "city": slot_stats(city),
