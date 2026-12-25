@@ -1,4 +1,5 @@
 #include "PCSPDemoPlayerController.h"
+#include "CanalWeather.h"
 
 #include "EngineUtils.h"
 #include "Components/InputComponent.h"
@@ -62,6 +63,7 @@ void APCSPDemoPlayerController::BeginPlay()
 	InputMode.SetHideCursorDuringCapture(false);
 	InputMode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
 	SetInputMode(InputMode);
+	ApplySky();
 
 	if (DemoHudClass && !DemoHud)
 	{
@@ -81,7 +83,26 @@ void APCSPDemoPlayerController::BeginPlay()
 	{
 		GetWorld()->GetTimerManager().SetTimer(DemoSmokeTimer, FTimerDelegate::CreateWeakLambda(this, [this]()
 		{
-			const int32 Step = DemoSmokeFrame++;
+			const int32 RawStep = DemoSmokeFrame++;
+			const bool bStudy = FParse::Param(FCommandLine::Get(), TEXT("PCSP_WeatherStudy"));
+			if (bStudy && RawStep>=6 && RawStep<14)
+			{
+				const int32 Index = (RawStep-6)/2;
+				const TCHAR* Names[] = {TEXT("DaySnow"),TEXT("ClearDawn"),TEXT("ClearSunset"),TEXT("ClearNight")};
+				if (RawStep%2==0)
+				{
+					TimePreset = Index;
+					WeatherPreset = Index==0 ? 3 : 1;
+					ApplySky();
+				}
+				else
+				{
+					FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() /
+						FString::Printf(TEXT("Canal/%s.png"), Names[Index]), true, false);
+				}
+				return;
+			}
+			const int32 Step = bStudy && RawStep>=14 ? RawStep-8 : RawStep;
 			if (Step == 0) { CycleTime(); CycleWeather(); }
 			if (Step == 2) { ToggleStreet(); CycleTime(); CycleWeather(); }
 			if (Step == 4) { CycleTime(); CycleWeather(); }
@@ -95,8 +116,9 @@ void APCSPDemoPlayerController::BeginPlay()
 				UE_LOG(LogTemp, Display, TEXT("CanalSmoke street=%d time=%d weather=%d hud=%d"),
 					InStreet(), TimePreset, WeatherPreset, DemoHud && DemoHud->IsPolicyBadgeVisible());
 				if (InStreet()) { ToggleStreet(); }
-				CycleTime();
-				CycleWeather();
+				TimePreset = 0;
+				WeatherPreset = 0;
+				ApplySky();
 				FocusNearestAgent();
 			}
 			if (Step%2 == 1)
@@ -207,6 +229,7 @@ void APCSPDemoPlayerController::HandleCyclePolicyMode()
 
 void APCSPDemoPlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
+	if (IsValid(Atmosphere)) { Atmosphere->Destroy(); }
 	if (GetWorld()) { GetWorld()->GetTimerManager().ClearTimer(DemoSmokeTimer); }
 	if (DemoHud) { DemoHud->RemoveFromParent(); }
 	Super::EndPlay(EndPlayReason);

@@ -39,6 +39,10 @@ Movement is an execution detail, not a policy action. The policy should output s
 - Use the [Canal ensemble guide](docs/guides/canal-cast.md) for the walkable
   character, three close-view Mass costumes, HUD, light presets, precipitation
   and editor-independent MCP server. These are presentation controls only.
+- Keep the Victoria lighting rig local to the Visual map. Regenerate the
+  shared surface materials and depth-tested precipitation with `bake_weather`.
+  Use `-PCSP_CanalSmoke -PCSP_WeatherStudy` to compare the same bridge view
+  across time presets and precipitation before changing the grading.
 - Measure the new rendering cost separately. Set `pcsp.CanalCast 0` before spawn when the
   original category ISMs are required. Keep the observation, training and
   action contracts unchanged.

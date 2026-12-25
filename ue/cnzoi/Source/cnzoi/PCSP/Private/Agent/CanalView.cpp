@@ -1,16 +1,13 @@
 #include "PCSPDemoPlayerController.h"
 #include "CanalRig.h"
-#include "Components/DirectionalLightComponent.h"
-#include "Components/SkyLightComponent.h"
-#include "Engine/DirectionalLight.h"
-#include "Engine/SkyLight.h"
+#include "CanalWeather.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/SpringArmComponent.h"
 #include "InputCoreTypes.h"
-#include "Materials/MaterialParameterCollection.h"
-#include "Materials/MaterialParameterCollectionInstance.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
 #include "NavigationSystem.h"
 #include "PCSPMassSpawner.h"
 
@@ -113,39 +110,11 @@ void APCSPDemoPlayerController::CycleWeather()
 
 void APCSPDemoPlayerController::ApplySky()
 {
-    auto Collection = [this](const TCHAR* Path) -> UMaterialParameterCollectionInstance*
+    if (!IsValid(Atmosphere) && FApp::CanEverRender() && IsLocalController()
+        && GetWorld()->GetMapName().Contains(TEXT("PCSPDistrict_Portfolio_Visual")))
     {
-        auto* Asset = LoadObject<UMaterialParameterCollection>(nullptr, Path);
-        return Asset ? GetWorld()->GetParameterCollectionInstance(Asset) : nullptr;
-    };
-    if (auto* Victoria = Collection(TEXT("/Game/PCSP/Victoria/MPC_VictoriaWeather.MPC_VictoriaWeather")))
-    {
-        Victoria->SetScalarParameterValue(TEXT("Rain"), WeatherPreset==0 ? -1.f : WeatherPreset==2 ? 1.f : 0.f);
+        Atmosphere = GetWorld()->SpawnActor<ACanalWeather>();
     }
-    if (auto* Sky = Collection(TEXT("/Game/PCSP/Canal/MPC_Canal.MPC_Canal")))
-    {
-        Sky->SetScalarParameterValue(TEXT("Snow"), WeatherPreset==3 ? 1.f : 0.f);
-        Sky->SetScalarParameterValue(TEXT("Sunset"), TimePreset==2 ? 1.f : 0.f);
-        Sky->SetScalarParameterValue(TEXT("Night"), TimePreset==3 ? 1.f : 0.f);
-    }
-    struct FLight { float Pitch, Yaw, Lux, Fill; FColor Tint; };
-    static const FLight Lights[] = {
-        {-30,145,8.9f,1.46f,{255,234,207}}, {-17,52,7.3f,1.62f,{255,222,182}},
-        {-9,213,6.6f,1.35f,{255,167,102}}, {-39,311,1.3f,.65f,{152,190,255}} };
-    const auto& Key = Lights[TimePreset];
-    const float Clouds = WeatherPreset==3 ? .55f : WeatherPreset==2 ? .72f : 1.f;
-    for (TActorIterator<ADirectionalLight> It(GetWorld()); It; ++It)
-    {
-        auto* Sun = It->FindComponentByClass<UDirectionalLightComponent>();
-        if (!Sun) { continue; }
-        Sun->SetMobility(EComponentMobility::Movable);
-        It->SetActorRotation(FRotator(Key.Pitch,Key.Yaw,0));
-        Sun->SetIntensity(Key.Lux*Clouds);
-        Sun->SetLightColor(FLinearColor::FromSRGBColor(Key.Tint));
-    }
-    for (TActorIterator<ASkyLight> It(GetWorld()); It; ++It)
-    {
-        It->GetLightComponent()->SetIntensity(Key.Fill);
-    }
+    if (Atmosphere) { Atmosphere->Select(TimePreset,WeatherPreset); }
     UE_LOG(LogTemp, Display, TEXT("Canal: time=%d weather=%d"), TimePreset, WeatherPreset);
 }

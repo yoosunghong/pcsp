@@ -10,11 +10,13 @@ Open `/Game/PCSP/Maps/Map_PCSPDistrict_Portfolio_Visual` in UE 5.9 and start Pla
 
 - Edit the profiles, facade modules, window surrounds, roof details, tree crowns and ironwork in `tools/victorian_geometry.py`. Dimensions are in centimetres.
 - Edit the palette choices, storey counts and placement in `tools/build_victorian_city.py`. Additional storefront locations are in `tools/victorian_lots.py`. The editor bakes 34 static meshes, nine materials, a weather parameter collection and the map actors. The game loads the saved packages directly.
-- Edit the material graph builders and custom HLSL in `tools/victorian_materials.py`. `M_PaintedStone` reads linear RGB from the mesh and uses the vertex alpha channel to select the surface treatment. Keep the alpha values from `Mesh.face` when modifying the kit. The warm/cool tint bands use the direction toward the sun. Update that vector in `FACADE` when rotating the directional light in `lighting()`.
+- Edit the material graph builders and custom HLSL in `tools/victorian_materials.py`. `M_PaintedStone` reads linear RGB from the mesh and uses the vertex alpha channel to select the surface treatment. Keep the alpha values from `Mesh.face` when modifying the kit. The warm/cool tint bands use the direction toward the sun. The runtime rig sends the light direction to `MPC_Canal.ToSun` for stone and water.
 - `PCSP_City/Victoria/Vista`, `Skyline` and `Backdrop` contain scenery beyond the simulated blocks. Those meshes have collision and shadow casting disabled. Tree trunks and viaduct piers have separate simple collision. The 144 existing surface actors retain the road elevations, crossing widths, canal and bridge decks.
 - The elevated railway and astronomical crown are static exterior scenery. Interaction markers remain available in the editor and are hidden in Game View and Play.
 
 ## Weather and lighting
+
+[Snow at night](victoria-snow-night.png) · [Rain at sunset](victoria-rain-sunset.png)
 
 In Play, **T** cycles Day, Morning, Sunset and Night. **Y** independently
 cycles Auto, Clear, Rain and Snow. **V** enters street view. See the
@@ -22,8 +24,9 @@ cycles Auto, Clear, Rain and Snow. **V** enters street view. See the
 The atmosphere graph now also reads `/Game/PCSP/Canal/MPC_Canal`.
 
 - `MPC_VictoriaWeather.Rain` is shared by all surface and atmosphere materials. The default of -1 gives a 240-second loop. A shower starts around 85 seconds, reaches full intensity around 107 seconds and ends around 155 seconds. Paving stays damp as the shower clears. In Blueprints use Set Scalar Parameter Value on the collection to force dry weather (0), a shower (1) or an intermediate intensity. Reset to -1 for the automatic cycle.
-- The rain streaks are a screen-space effect after tonemapping. They do not check for shelter. Stone joints, puddles, ripples, reflections and moving foliage are shaded on the meshes. Reflections depend on on-screen geometry. The canal is a shaded surface without fluid simulation.
-- `M_Linden` masks individual leaf silhouettes and bends weighted branch tips. `M_Steam` projects drifting puffs from recorded chimney pot positions. The lighting rig uses cloud shadows, volumetric fog, ambient occlusion and an unbound post-process volume. The automatic shower changes shading, tint and wind. Manual time presets also turn and tint the directional light.
+- In Play, `ACanalWeather` shows one depth-tested translucent mesh during showers and snowfall. Its vertex shader wraps three seeded volumes around the camera. Edit `tools/victorian_precipitation.py` and run `python tools/canal_build_mcp.py bake_weather` to regenerate it. Falling particles pass behind opaque geometry. There is no roof collision or indoor shelter test.
+- Powder coverage uses world position, slope, joints and distance to tram rails. This is a material blend with the selected weather. There is no persistent snow depth or footprint simulation. Stone joints, puddles, ripples, reflections and moving foliage are shaded on the meshes. Reflections depend on on-screen geometry. The canal is a shaded surface without fluid simulation.
+- `M_Linden` masks individual leaf silhouettes and bends weighted branch tips. `M_Steam` projects drifting puffs from recorded chimney pot positions. The lighting rig uses cloud shadows, volumetric fog, ambient occlusion and an unbound post-process volume. The automatic shower changes shading, tint and wind. The local Visual map rig changes sun direction, angular size, intensity, sky fill and fog. It reuses up to twelve warm lights on nearby bridge and street fixtures.
 - The playable district includes 74 principal buildings, 26 pairs of café tables, 27 flower stalls, 268 trees and three decorated bridge crossings. The placement pass varies heights with a coordinate seed. Keep the 105 cm interaction clearance when moving a plot.
 
 ## Rebuild and check

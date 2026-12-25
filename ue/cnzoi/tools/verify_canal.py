@@ -23,6 +23,10 @@ for name in ['Lyra','Iris','Bram','Celia']:
     u.log('Canal verified '+name+' height '+str(height))
 sky=lib.load_asset(root+'MPC_Canal')
 keys={str(p.get_editor_property('parameter_name')) for p in sky.get_editor_property('scalar_parameters')}
-assert keys=={'Snow','Night','Sunset'}, keys
+assert keys=={'Snow','Night','Sunset','Morning'}, keys
+assert 'ToSun' in {str(p.get_editor_property('parameter_name')) for p in sky.get_editor_property('vector_parameters')}
+field=lib.load_asset('/Game/PCSP/Victoria/SM_Precipitation')
+assert isinstance(field,u.StaticMesh) and field.get_num_triangles(0)==54600
+assert field.get_material(0)==lib.load_asset('/Game/PCSP/Victoria/M_Precipitation')
 assert lib.load_asset('/Game/PCSP/Victoria/M_VictoriaAtmosphere')
 u.log('Canal verification PASS')

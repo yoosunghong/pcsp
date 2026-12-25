@@ -104,15 +104,7 @@ def proxy(name,tex):
 
 
 def bake():
-    if not assets.does_asset_exist(root+'/MPC_Canal'):
-        lighting=tools.create_asset('MPC_Canal',root,u.MaterialParameterCollection,u.MaterialParameterCollectionFactoryNew())
-        params=[]
-        for key in ['Snow','Sunset','Night']:
-            param=u.CollectionScalarParameter()
-            param.set_editor_properties(dict(parameter_name=key,default_value=0.))
-            params.append(param)
-        lighting.set_editor_property('scalar_parameters',params)
-        save(lighting)
+    vm.lighting_collection()
     vm.material('M_VictoriaAtmosphere',vm.weather_collection(),glow=vm.AIR,kind='air')
     for name in ('Lyra','Iris','Bram','Celia'):
         tex=import_file('T_'+name+'.png')
