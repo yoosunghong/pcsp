@@ -39,7 +39,7 @@ INPUTS = ["ue/cnzoi/Source", "ue/cnzoi/Config", "ue/cnzoi/cnzoi.uproject", "ue/c
           "ue/cnzoi/Content/__ExternalActors__/PCSP/Maps/Map_PCSPDistrict_Portfolio"]
 
 sys.path.insert(0, str(REPO / "research/scripts"))
-from analyze_scaling_sweep import _summarize_session  # noqa: E402
+from analyze_scaling_sweep import WARMUP_SECONDS, _percentile, _summarize_session  # noqa: E402
 
 
 def matrix(counts, seeds):
@@ -151,6 +151,19 @@ def wall_clock(session):
     }
 
 
+def wall_percentiles(session):
+    """Percentiles over every frame after warm-up, from the unclamped wall_ms arrays."""
+    frames = []
+    with open(session / "frame_stats.jsonl", encoding="utf-8") as handle:
+        for line in handle:
+            row = json.loads(line)
+            if row["t"] >= WARMUP_SECONDS:
+                frames += row["wall_ms"]
+    frames.sort()
+    return {"wall_frames": len(frames),
+            **{f"wall_p{q}_ms": _percentile(frames, q / 100) for q in (50, 95, 99)}}
+
+
 def hash_session(session):
     """One line per telemetry file; per-agent logs are folded into one digest."""
     lines, agents = [], hashlib.sha256()
@@ -232,6 +245,7 @@ def row_for(entry):
         "path": entry["path"], "npcs": entry["npcs"], "seed": entry["seed"], "session": entry["session"],
         "frame_windows": s["frame_ms"]["n"], "frame_ms_mean": s["frame_ms"]["mean"], "frame_ms_window_p95": p95,
         "p95_at_cap": p95 is not None and p95 >= TELEMETRY_CAP_MS - 0.5, **w,
+        **wall_percentiles(session),
         "arrivals_per_npc_min": s["mass"]["arrivals_per_entity_min"] if mass else None,
         "mass_policy_us_mean": s["mass"]["policy_us_mean"] if mass else None,
         "background_before_pct": entry["background_before_pct"],
@@ -248,7 +262,7 @@ def write_csv(path, rows):
 
 def summarize(rows):
     out = []
-    metrics = ["frame_ms_mean", "wall_frame_ms", "frame_ms_window_p95", "arrivals_per_npc_min",
+    metrics = ["frame_ms_mean", "wall_frame_ms", "wall_p50_ms", "wall_p95_ms", "wall_p99_ms", "frame_ms_window_p95", "arrivals_per_npc_min",
                "mass_policy_us_mean", "background_during_pct"]
     for path, npcs in sorted({(r["path"], r["npcs"]) for r in rows}):
         group = [r for r in rows if (r["path"], r["npcs"]) == (path, npcs)]

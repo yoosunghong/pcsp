@@ -39,6 +39,8 @@ void UPCSPPerfSamplerSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	BeginEvaluation();
 	LogFilePath = UPCSPTrajectoryLogComponent::GetSessionDir() / TEXT("frame_stats.jsonl");
 	WindowMs.Reserve(256);
+	WindowWallMs.Reserve(256);
+	LastFrameSeconds = 0.0;
 	bSampling = true;
 	ComparisonPath = UPCSPTrajectoryLogComponent::GetSessionDir()
 		/ FString::Printf(TEXT("mode_performance_%s.csv"), *FGuid::NewGuid().ToString(EGuidFormats::Digits));
@@ -91,6 +93,9 @@ void UPCSPPerfSamplerSubsystem::Tick(float DeltaTime)
 {
 	if (!bSampling) { return; }
 	WindowMs.Add(DeltaTime * 1000.f);
+	const double Now = FPlatformTime::Seconds();
+	if (LastFrameSeconds > 0.0) { WindowWallMs.Add(static_cast<float>((Now - LastFrameSeconds) * 1000.0)); }
+	LastFrameSeconds = Now;
 	TickEvaluation(FPlatformTime::Seconds());
 	TickComparison(FPlatformTime::Seconds());
 }
@@ -264,10 +269,13 @@ void UPCSPPerfSamplerSubsystem::FlushWindow()
 	for (float V : WindowMs) { SumMs += V; }
 	const float MeanMs = static_cast<float>(SumMs / N);
 
+	const FString WallMs = FString::JoinBy(WindowWallMs, TEXT(","),
+		[](float V) { return FString::Printf(TEXT("%.2f"), V); });
+
 	const float T = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.f;
 	const FString Line = FString::Printf(
-		TEXT("{\"t\":%.3f,\"n_samples\":%d,\"mean_ms\":%.3f,\"p50_ms\":%.3f,\"p95_ms\":%.3f,\"p99_ms\":%.3f}\n"),
-		T, N, MeanMs, Percentile(0.50f), Percentile(0.95f), Percentile(0.99f));
+		TEXT("{\"t\":%.3f,\"n_samples\":%d,\"mean_ms\":%.3f,\"p50_ms\":%.3f,\"p95_ms\":%.3f,\"p99_ms\":%.3f,\"wall_ms\":[%s]}\n"),
+		T, N, MeanMs, Percentile(0.50f), Percentile(0.95f), Percentile(0.99f), *WallMs);
 
 	const uint32 Flags = FILEWRITE_Append | FILEWRITE_AllowRead;
 	FFileHelper::SaveStringToFile(Line, *LogFilePath,
@@ -275,4 +283,5 @@ void UPCSPPerfSamplerSubsystem::FlushWindow()
 		&IFileManager::Get(), Flags);
 
 	WindowMs.Reset();
+	WindowWallMs.Reset();
 }
