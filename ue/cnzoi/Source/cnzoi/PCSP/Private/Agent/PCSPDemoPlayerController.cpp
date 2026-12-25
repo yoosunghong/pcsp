@@ -76,6 +76,43 @@ void APCSPDemoPlayerController::BeginPlay()
 		GetWorld()->GetTimerManager().SetTimer(DemoSmokeTimer, this,
 			&APCSPDemoPlayerController::RunMassDemoSmokeCheck, 6.f, false);
 	}
+#if !UE_BUILD_SHIPPING
+	if (FParse::Param(FCommandLine::Get(), TEXT("PCSP_CanalSmoke")))
+	{
+		GetWorld()->GetTimerManager().SetTimer(DemoSmokeTimer, FTimerDelegate::CreateWeakLambda(this, [this]()
+		{
+			const int32 Step = DemoSmokeFrame++;
+			if (Step == 0) { CycleTime(); CycleWeather(); }
+			if (Step == 2) { ToggleStreet(); CycleTime(); CycleWeather(); }
+			if (Step == 4) { CycleTime(); CycleWeather(); }
+			if (Step == 3 && InStreet())
+			{
+				UE_LOG(LogTemp, Display, TEXT("CanalSmoke moving speed=%.1f at %s"),
+					GetPawn()->GetVelocity().Size2D(), *GetPawn()->GetActorLocation().ToString());
+			}
+			if (Step == 6)
+			{
+				UE_LOG(LogTemp, Display, TEXT("CanalSmoke street=%d time=%d weather=%d hud=%d"),
+					InStreet(), TimePreset, WeatherPreset, DemoHud && DemoHud->IsPolicyBadgeVisible());
+				if (InStreet()) { ToggleStreet(); }
+				CycleTime();
+				CycleWeather();
+				FocusNearestAgent();
+			}
+			if (Step%2 == 1)
+			{
+				FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() /
+					FString::Printf(TEXT("Canal/Frame%d.png"), Step), true, false);
+			}
+			if (Step == 8)
+			{
+				UE_LOG(LogTemp, Display, TEXT("CanalSmoke follow=%d"), IsThirdPersonCameraActive());
+				GetWorld()->GetTimerManager().ClearTimer(DemoSmokeTimer);
+				ConsoleCommand(TEXT("quit"));
+			}
+		}), 2.f, true, 8.f);
+	}
+#endif
 	if (FParse::Param(FCommandLine::Get(), TEXT("PCSP_PerformanceSmoke")))
 	{
 		GetWorld()->GetTimerManager().SetTimer(DemoSmokeTimer, this,
@@ -136,6 +173,9 @@ void APCSPDemoPlayerController::SetupInputComponent()
 	InputComponent->BindKey(EKeys::F,   IE_Pressed, this, &APCSPDemoPlayerController::HandleFocusKey);
 	InputComponent->BindKey(EKeys::Tab, IE_Pressed, this, &APCSPDemoPlayerController::HandleCycleNext);
 	InputComponent->BindKey(EKeys::H,   IE_Pressed, this, &APCSPDemoPlayerController::HandleToggleHud);
+	InputComponent->BindKey(EKeys::V, IE_Pressed, this, &APCSPDemoPlayerController::ToggleStreet);
+	InputComponent->BindKey(EKeys::T, IE_Pressed, this, &APCSPDemoPlayerController::CycleTime);
+	InputComponent->BindKey(EKeys::Y, IE_Pressed, this, &APCSPDemoPlayerController::CycleWeather);
 	InputComponent->BindKey(EKeys::Z,   IE_Pressed, this, &APCSPDemoPlayerController::HandleToggleZoneOverlay);
 	InputComponent->BindKey(EKeys::P,   IE_Pressed, this, &APCSPDemoPlayerController::HandleCyclePolicyMode);
 	InputComponent->BindKey(EKeys::LeftMouseButton, IE_Pressed, this,
@@ -247,6 +287,7 @@ void APCSPDemoPlayerController::CaptureMassDemoSmokeFrame()
 void APCSPDemoPlayerController::PlayerTick(const float DeltaSeconds)
 {
 	Super::PlayerTick(DeltaSeconds);
+	if (InStreet()) { UpdateStreet(DeltaSeconds); }
 	if (bThirdPersonCameraActive && ObservedMassSpawner.IsValid()
 		&& !(DemoHud && DemoHud->IsPerformanceOpen()))
 	{
@@ -493,6 +534,7 @@ void APCSPDemoPlayerController::ClearObservedAgent()
 
 void APCSPDemoPlayerController::SetThirdPersonCameraActive(bool bActive)
 {
+	if (bActive && InStreet()) { ToggleStreet(); }
 	if (bActive && ObservedMassSpawner.IsValid())
 	{
 		if (!MassFollowCamera && GetWorld())

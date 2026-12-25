@@ -244,6 +244,10 @@ private:
 		bool bValid = false;
 	};
 	TArray<FRepresentationSample> RepresentationSamples;
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<class UCanalRig>> CloseCast;
+	bool bSelectedInCast = false;
+	bool bCanalCrowd = false;
 
 	/** Stable index occupying each instance slot; guards redundant custom-data writes. */
 	TArray<TArray<int32>> AutoPlayKeysByCategory;

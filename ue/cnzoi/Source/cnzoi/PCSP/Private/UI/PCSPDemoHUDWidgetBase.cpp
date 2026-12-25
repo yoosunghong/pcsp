@@ -79,10 +79,10 @@ namespace
 	// and placement so the eight cards read as a single system.
 	namespace HudStyle
 	{
-		const FLinearColor PanelFill(0.030f, 0.038f, 0.055f, 0.88f);
-		const FLinearColor PanelOutline(0.55f, 0.70f, 0.85f, 0.20f);
-		const FLinearColor Accent(0.18f, 0.72f, 1.00f, 1.f);
-		const FLinearColor TextPrimary(0.90f, 0.93f, 0.96f, 1.f);
+		const FLinearColor PanelFill(0.009f, 0.027f, 0.042f, 0.93f);
+		const FLinearColor PanelOutline(0.84f, 0.61f, 0.29f, 0.61f);
+		const FLinearColor Accent(1.00f, 0.76f, 0.39f, 1.f);
+		const FLinearColor TextPrimary(1.00f, 0.932f, 0.803f, 1.f);
 		const FLinearColor TextSecondary(0.58f, 0.64f, 0.72f, 1.f);
 		const FLinearColor BarTrack(1.f, 1.f, 1.f, 0.09f);
 
@@ -104,7 +104,6 @@ namespace
 			return Brush;
 		}
 
-		/** Flat black chip; the stock grey button read as a dialog control here. */
 		FSlateBrush MakeButtonBrush(const FLinearColor& Fill)
 		{
 			FSlateBrush Brush;
@@ -257,9 +256,9 @@ namespace
 	void StyleCameraButton(UButton& Button)
 	{
 		FButtonStyle Style = Button.GetStyle();
-		Style.Normal = HudStyle::MakeButtonBrush(FLinearColor(0.f, 0.f, 0.f, 0.92f));
-		Style.Hovered = HudStyle::MakeButtonBrush(FLinearColor(0.10f, 0.11f, 0.13f, 0.96f));
-		Style.Pressed = HudStyle::MakeButtonBrush(FLinearColor(0.03f, 0.03f, 0.04f, 1.f));
+		Style.Normal = HudStyle::MakeButtonBrush(HudStyle::PanelFill);
+		Style.Hovered = HudStyle::MakeButtonBrush(FLinearColor(.045f, .18f, .195f, .99f));
+		Style.Pressed = HudStyle::MakeButtonBrush(FLinearColor(.27f, .125f, .044f, 1.f));
 		Style.Disabled = HudStyle::MakeButtonBrush(FLinearColor(0.f, 0.f, 0.f, 0.45f));
 		// The stock 8 px vertical padding is most of the button's height at this
 		// label size, so it has to come down with the font.
@@ -613,6 +612,10 @@ void UPCSPDemoHUDWidgetBase::BuildPortfolioView()
 	SelectedEvidence = Text;
 	AddCard(TEXT("PinnedEvidenceCard"), Text);
 	PinnedEvidence = Text;
+	UBorder* Masthead = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("Masthead"));
+	Masthead->SetBrush(HudStyle::MakePanelBrush());
+	Masthead->SetVisibility(ESlateVisibility::HitTestInvisible);
+	PortfolioCanvas->AddChildToCanvas(Masthead);
 	PortfolioStatus = WidgetTree->ConstructWidget<UTextBlock>();
 	SetCompactFont(PortfolioStatus, 16);
 	PortfolioStatus->SetColorAndOpacity(FSlateColor(HudStyle::Accent));
@@ -632,7 +635,10 @@ void UPCSPDemoHUDWidgetBase::BuildPortfolioView()
 		PortfolioCanvas->AddChildToCanvas(Button);
 		return Button;
 	};
-	AddButton(TEXT("PortfolioPin"), TEXT("Pin comparison"))->OnClicked.AddUniqueDynamic(this, &UPCSPDemoHUDWidgetBase::PinComparison);
+	AddButton(TEXT("Clock"), TEXT("Time"))->OnClicked.AddUniqueDynamic(this, &UPCSPDemoHUDWidgetBase::CycleSky);
+	AddButton(TEXT("Forecast"), TEXT("Sky"))->OnClicked.AddUniqueDynamic(this, &UPCSPDemoHUDWidgetBase::CycleRain);
+	AddButton(TEXT("Street"), TEXT("Walk"))->OnClicked.AddUniqueDynamic(this, &UPCSPDemoHUDWidgetBase::ToggleStreetView);
+	AddButton(TEXT("PortfolioPin"), TEXT("Pin"))->OnClicked.AddUniqueDynamic(this, &UPCSPDemoHUDWidgetBase::PinComparison);
 	AddButton(TEXT("PortfolioClear"), TEXT("Clear pin"))->OnClicked.AddUniqueDynamic(this, &UPCSPDemoHUDWidgetBase::ClearComparison);
 	AddButton(TEXT("PortfolioDetails"), TEXT("Details / Back"))->OnClicked.AddUniqueDynamic(this, &UPCSPDemoHUDWidgetBase::ToggleDetails);
 	AddButton(TEXT("PortfolioCamera"), TEXT("Follow / Free"))->OnClicked.AddUniqueDynamic(this, &UPCSPDemoHUDWidgetBase::ToggleThirdPersonCamera);
@@ -645,6 +651,21 @@ void UPCSPDemoHUDWidgetBase::BuildPortfolioView()
 	AddButton(TEXT("PerfPCSP"), TEXT("PCSP / Persona"))->OnClicked.AddUniqueDynamic(this, &UPCSPDemoHUDWidgetBase::EvaluationVariant0);
 	AddButton(TEXT("PerfBT"), TEXT("Needs heuristic"))->OnClicked.AddUniqueDynamic(this, &UPCSPDemoHUDWidgetBase::EvaluationVariant1);
 	AddButton(TEXT("PerfNoPersona"), TEXT("No Persona"))->OnClicked.AddUniqueDynamic(this, &UPCSPDemoHUDWidgetBase::EvaluationVariant2);
+}
+
+void UPCSPDemoHUDWidgetBase::CycleSky()
+{
+	if (DemoController) { DemoController->CycleTime(); RefreshPortfolioView(); }
+}
+
+void UPCSPDemoHUDWidgetBase::CycleRain()
+{
+	if (DemoController) { DemoController->CycleWeather(); RefreshPortfolioView(); }
+}
+
+void UPCSPDemoHUDWidgetBase::ToggleStreetView()
+{
+	if (DemoController) { DemoController->ToggleStreet(); RefreshPortfolioView(); }
 }
 
 void UPCSPDemoHUDWidgetBase::HandleWorldClickSurfaceClicked()
@@ -679,16 +700,38 @@ void UPCSPDemoHUDWidgetBase::RefreshPortfolioView()
 			Slot->SetSize(Size / DPI);
 		}
 	};
-	Place(PortfolioStatus, {20.f, 18.f}, {Pixels.X - 40.f, 30.f});
+	const bool Street = DemoController && DemoController->InStreet();
+	const bool Compact = Pixels.X < 990.f;
+	const float Cell = FMath::Min(139.f, float(Pixels.X) * .175f);
+	const float MastWidth = FMath::Min(468.f, float(Pixels.X) - 3*Cell - 48.f);
+	const TCHAR* Times[] = {TEXT("Day"),TEXT("Morning"),TEXT("Sunset"),TEXT("Night")};
+	const TCHAR* Skies[] = {TEXT("Auto"),TEXT("Clear"),TEXT("Rain"),TEXT("Snow")};
+	HudStyle::SetFontSize(*PortfolioStatus, FMath::RoundToInt((Compact ? 11.f : 13.f) / DPI));
+	Place(PortfolioStatus, {69.f, 22.f}, {MastWidth-54.f, 31.f});
+	PortfolioStatus->SetClipping(EWidgetClipping::ClipToBounds);
 	for (UWidget* Widget : PortfolioCanvas->GetAllChildren())
 	{
 		const FName Name = Widget->GetFName();
+		if (Name == TEXT("Masthead")) { Place(Widget, {20,12}, {MastWidth,42}); }
+		const TCHAR* Controls[] = {TEXT("Clock"),TEXT("Forecast"),TEXT("Street")};
+		for (int32 I=0; I<3; ++I)
+		{
+			if (Name != Controls[I] || !DemoController) { continue; }
+			Place(Widget, {Pixels.X - 14.f - (3-I)*Cell,12}, {Cell-6,42});
+			auto* Button = CastChecked<UButton>(Widget);
+			auto* Label = CastChecked<UTextBlock>(Button->GetContent());
+			const FString Value = I == 0 ? Times[DemoController->TimePreset] :
+				I == 1 ? Skies[DemoController->WeatherPreset] : Street ? TEXT("Return") : TEXT("Walk");
+			Label->SetText(FText::FromString(Value));
+			Label->SetRenderTranslation(FVector2D(13.f/DPI,0));
+			Label->SetColorAndOpacity(FSlateColor(I==2 ? HudStyle::Accent : HudStyle::TextPrimary));
+		}
 		if (UBorder* Card = Cast<UBorder>(Widget)) { Card->SetPadding(FMargin(18.f / DPI)); }
 		if (UButton* Button = Cast<UButton>(Widget))
 		{
 			if (UTextBlock* Caption = Cast<UTextBlock>(Button->GetContent()))
 			{
-				HudStyle::SetFontSize(*Caption, FMath::RoundToInt(13.f / DPI));
+				HudStyle::SetFontSize(*Caption, FMath::RoundToInt((Compact ? 10.f : 12.f) / DPI));
 			}
 		}
 		if (Name == TEXT("SelectedEvidenceCard") || Name == TEXT("PinnedEvidenceCard"))
@@ -697,7 +740,8 @@ void UPCSPDemoHUDWidgetBase::RefreshPortfolioView()
 			const float RightHeight = bShowDetails ? Height : FMath::Min(Height, Pixels.Y - 336.f);
 			Place(Widget, {bPinned ? Pixels.X - Width - 20.f : 20.f, 64.f},
 				{Width, bPinned ? (!HasPinnedComparison() && !bShowDetails ? FMath::Min(RightHeight, 250.f) : RightHeight) : Height});
-			Widget->SetVisibility(bShowPerformance ? ESlateVisibility::Collapsed : ESlateVisibility::Visible);
+			const bool Show = bShowDetails || (!Street && (bPinned ? HasPinnedComparison() : AgentSnapshot.PersonaId>0));
+			Widget->SetVisibility(!bShowPerformance && Show ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
 		}
 		if (Name == TEXT("PerformanceBackground"))
 		{
@@ -737,7 +781,13 @@ void UPCSPDemoHUDWidgetBase::RefreshPortfolioView()
 		const TCHAR* Buttons[] = {TEXT("PortfolioPin"), TEXT("PortfolioClear"), TEXT("PortfolioCamera"), TEXT("PortfolioDetails"), TEXT("PortfolioPerformance")};
 		for (int32 Index = 0; Index < 5; ++Index)
 		{
-			if (Name == Buttons[Index]) { Place(Widget, {20.f + Index * 145.f, Pixels.Y - 52.f}, {135.f, 34.f}); }
+			if (Name == Buttons[Index])
+			{
+				const float W = FMath::Min(144.f, (float(Pixels.X)-32)/5.f);
+				Place(Widget, {Pixels.X*.5f + (Index-2.5f)*W+3, Pixels.Y-56}, {W-6,38});
+				Widget->SetVisibility(Street && !bShowPerformance && !bShowDetails ? ESlateVisibility::Collapsed : ESlateVisibility::Visible);
+				Widget->SetIsEnabled(Index==0 ? AgentSnapshot.PersonaId>0 : Index!=1 || HasPinnedComparison());
+			}
 		}
 	}
 	// Keep legacy Blueprint bindings alive, but use one responsive presentation
@@ -754,7 +804,7 @@ void UPCSPDemoHUDWidgetBase::RefreshPortfolioView()
 	const FString Mode = UPCSPPolicySubsystem::GetPolicyMode() == EPCSPPolicyMode::BTOnly
 		? TEXT("Needs heuristic / ONNX off") : UPCSPPolicySubsystem::PolicyModeName(UPCSPPolicySubsystem::GetPolicyMode());
 	PortfolioStatus->SetText(FText::FromString(FString::Printf(
-		TEXT("PCSP  /  PERSONA & BEHAVIOR     %d NPCs  |  %s"), RunSnapshot.AgentCount, *Mode)));
+		TEXT("VICTORIA    /    %d%s    %s"), RunSnapshot.AgentCount, Compact ? TEXT("") : TEXT(" residents    /"), *Mode)));
 	auto Evidence = [](const FPCSPHudAgentSnapshot& Snapshot, const FString& Heading)
 	{
 		if (Snapshot.PersonaId <= 0)

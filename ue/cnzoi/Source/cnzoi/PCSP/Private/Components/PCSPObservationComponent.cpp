@@ -26,12 +26,12 @@
 //  [24:33] neighbors     — 3 nearest agents × (rel_x, rel_y, action_norm)
 // ---------------------------------------------------------------------------
 
-static constexpr int32 V3_OBS_DIM      = 33;
+static constexpr int32 ActorObservationDim = 33;
 
 UPCSPObservationComponent::UPCSPObservationComponent()
 {
 	PrimaryComponentTick.bCanEverTick = false;
-	ObservationDim = V3_OBS_DIM;
+	ObservationDim = ActorObservationDim;
 }
 
 void UPCSPObservationComponent::BeginPlay()
@@ -42,7 +42,7 @@ void UPCSPObservationComponent::BeginPlay()
 		Needs  = Owner->FindComponentByClass<UPCSPNeedsComponent>();
 		Social = Owner->FindComponentByClass<UPCSPSocialContextComponent>();
 	}
-	LastObservation.Init(0.f, V3_OBS_DIM);
+	LastObservation.Init(0.f, ActorObservationDim);
 }
 
 const TArray<float>& UPCSPObservationComponent::BuildObservation()

@@ -16,9 +16,14 @@ Open `/Game/PCSP/Maps/Map_PCSPDistrict_Portfolio_Visual` in UE 5.9 and start Pla
 
 ## Weather and lighting
 
+In Play, **T** cycles Day, Morning, Sunset and Night. **Y** independently
+cycles Auto, Clear, Rain and Snow. **V** enters street view. See the
+[Canal ensemble guide](canal-cast.md) for controls and asset regeneration.
+The atmosphere graph now also reads `/Game/PCSP/Canal/MPC_Canal`.
+
 - `MPC_VictoriaWeather.Rain` is shared by all surface and atmosphere materials. The default of -1 gives a 240-second loop. A shower starts around 85 seconds, reaches full intensity around 107 seconds and ends around 155 seconds. Paving stays damp as the shower clears. In Blueprints use Set Scalar Parameter Value on the collection to force dry weather (0), a shower (1) or an intermediate intensity. Reset to -1 for the automatic cycle.
 - The rain streaks are a screen-space effect after tonemapping. They do not check for shelter. Stone joints, puddles, ripples, reflections and moving foliage are shaded on the meshes. Reflections depend on on-screen geometry. The canal is a shaded surface without fluid simulation.
-- `M_Linden` masks individual leaf silhouettes and bends weighted branch tips. `M_Steam` projects drifting puffs from recorded chimney pot positions. The lighting rig uses cloud shadows, volumetric fog, ambient occlusion and an unbound post-process volume. The weather collection changes shading, tint and wind while the directional light keeps its position.
+- `M_Linden` masks individual leaf silhouettes and bends weighted branch tips. `M_Steam` projects drifting puffs from recorded chimney pot positions. The lighting rig uses cloud shadows, volumetric fog, ambient occlusion and an unbound post-process volume. The automatic shower changes shading, tint and wind. Manual time presets also turn and tint the directional light.
 - The playable district includes 74 principal buildings, 26 pairs of café tables, 27 flower stalls, 268 trees and three decorated bridge crossings. The placement pass varies heights with a coordinate seed. Keep the 105 cm interaction clearance when moving a plot.
 
 ## Rebuild and check

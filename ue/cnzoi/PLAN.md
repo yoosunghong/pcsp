@@ -34,6 +34,15 @@ Movement is an execution detail, not a policy action. The policy should output s
 
 ## Current Portfolio Focus
 
+### Canal cast and live atmosphere
+
+- Use the [Canal ensemble guide](docs/guides/canal-cast.md) for the walkable
+  character, three close-view Mass costumes, HUD, light presets, precipitation
+  and editor-independent MCP server. These are presentation controls only.
+- Measure the new rendering cost separately. Set `pcsp.CanalCast 0` before spawn when the
+  original category ISMs are required. Keep the observation, training and
+  action contracts unchanged.
+
 ### Victorian Visual district (2026-12-25)
 
 - [x] Replace the previous city kit and its PCG volumes with original baked
