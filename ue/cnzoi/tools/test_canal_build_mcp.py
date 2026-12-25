@@ -24,6 +24,8 @@ class BuildServerTests(unittest.TestCase):
         messages = [json.loads(line) for line in process.stdout.splitlines()]
         self.assertEqual([m["id"] for m in messages], [0,2,3,4])
         self.assertEqual(messages[1]["result"]["tools"][0]["name"], "ue_build_pipeline")
+        schema = messages[1]["result"]["tools"][0]["inputSchema"]
+        self.assertIn("bake_weather", schema["properties"]["operation"]["enum"])
         self.assertEqual(json.loads(messages[2]["result"]["content"][0]["text"]), {"state":"idle"})
 
     def test_allowlist(self):
@@ -37,7 +39,7 @@ class BuildServerTests(unittest.TestCase):
 
     def test_worktree(self):
         self.assertIn("-Project="+str(ROOT/"cnzoi.uproject"),command("build_editor"))
-        for op in ("bake_cast","verify_cast"):
+        for op in ("bake_cast","bake_weather","verify_cast"):
             self.assertEqual(command(op)[1],str(ROOT/"cnzoi.uproject"))
             self.assertTrue(Path(command(op)[-1].removeprefix("-script=")).is_file())
 

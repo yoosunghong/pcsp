@@ -126,6 +126,7 @@ protected:
 	FRotator SurveyRotation;
 	void UpdateStreet(float Dt);
 	void ApplySky();
+	UPROPERTY(Transient) TObjectPtr<class ACanalWeather> Atmosphere;
 	void HandleFocusKey();
 	void HandleCycleNext();
 	void HandleCyclePrev();

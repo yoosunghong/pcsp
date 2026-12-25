@@ -12,7 +12,7 @@ Start Play in `Map_PCSPDistrict_Portfolio_Visual`. The rooftop observer and the 
 | Tab, Shift+Tab, F | Inspect next, previous, or follow a citizen |
 | H | Hide or restore the interface |
 
-The time and weather controls work independently. Morning, sunset and night change the directional light and sky fill. The atmosphere material also grades sunset and night, and adds four drifting snow layers with scene depth rejection. Precipitation is screen-space and has no shelter detection or ground accumulation. Automatic weather retains the original 240-second loop. Day plus Auto restores the default look.
+The time and weather controls work independently. The sun, sky fill, fog and nearby lamps fade between settings. Snow settles visually on upward-facing surfaces, leaving wet patches along the rails. The cover follows the preset and clears when the snow ends. Automatic weather retains the 240-second shower loop. Day plus Auto restores the default look.
 
 ## Cast
 
@@ -35,6 +35,7 @@ python tools/canal_build_mcp.py build_editor
 & 'C:/Program Files/Blender Foundation/Blender 5.2/blender.exe' -b --factory-startup --python-exit-code 1 --python tools/canal_models.py
 & 'C:/Program Files/Blender Foundation/Blender 5.2/blender.exe' -b --factory-startup --python-exit-code 1 --python tools/preview_canal.py
 python tools/canal_build_mcp.py bake_cast
+python tools/canal_build_mcp.py bake_weather
 python tools/canal_build_mcp.py verify_cast
 python -B tools/test_canal_build_mcp.py
 ```
@@ -49,7 +50,9 @@ command = "python"
 args = ["E:/Github/pcsp-canal/ue/cnzoi/tools/canal_build_mcp.py"]
 ```
 
-Call `ue_build_pipeline` with an `operation` of `build_editor`, `bake_cast` or `verify_cast`. Poll `status` on the same session for process ID, state, log path, tail and exit code. Each server tracks one child at a time. The one-argument CLI exercises the same initialization, tool discovery and calls over stdio and waits for completion. It works without an editor listening on port 8000.
+Call `ue_build_pipeline` with an `operation` of `build_editor`, `bake_cast`, `bake_weather` or `verify_cast`. Poll `status` on the same session for process ID, state, log path, tail and exit code. Each server tracks one child at a time. The one-argument CLI exercises the same initialization, tool discovery and calls over stdio and waits for completion. It works without an editor listening on port 8000.
+
+For weather changes alone, skip Blender and `bake_cast`. Run `bake_weather` and `verify_cast`. The weather bake replaces the generated materials, parameter collection and precipitation field without touching map actors or character assets.
 
 ### Game smoke
 
@@ -59,3 +62,7 @@ python tools/check_canal_smoke.py
 ```
 
 Inspect `Saved/Canal/Frame1.png`, `Frame3.png`, `Frame5.png`, `Frame7.png` and the `CanalSmoke` log entries for the morning observer, sunset rain, night snow and restored citizen follow view.
+
+Add `-PCSP_WeatherStudy` beside `-PCSP_CanalSmoke` to capture four more images on the bridge before returning to follow mode. The log checker also verifies `DaySnow`, `ClearDawn`, `ClearSunset` and `ClearNight` in this mode.
+
+On a cold shader cache, add `"-ini:Engine:[DevOptions.Shaders]:bAllowAsynchronousShaderCompiling=False"` for the capture run. Otherwise the timer can fire before the foliage, precipitation and atmosphere shaders finish. Inspect the images as well as the logged preset checks.

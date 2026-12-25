@@ -20,12 +20,26 @@ if instances + rigs != 1024 or not 0 < groups <= 6 or not 0 < rigs <= 18:
 speed = re.search(r"CanalSmoke moving speed=([\d.]+)", text)
 if not speed or float(speed.group(1)) <= 0:
     raise SystemExit("No street movement")
-for event in ("time=1 weather=1","time=2 weather=2","time=3 weather=3",
-              "street=1 time=3 weather=3 hud=1","time=0 weather=0","CanalSmoke follow=1"):
-    if event not in text:
-        raise SystemExit("Missing "+event)
-for frame in (1,3,5,7):
-    shot = saved/"Canal"/f"Frame{frame}.png"
-    if f'Tracing Screenshot "{shot.stem}"' not in text or shot.stat().st_size < 4096:
-        raise SystemExit("Missing capture "+str(shot))
-print(f"PASS | {instances} instanced + {rigs} rigs | speed {speed.group(1)} | 4 captures | returned to follow")
+if not re.search(r"Victoria sky: sun=1 fill=1 fog=1 fixtures=[1-9]\d* field=1", text):
+    raise SystemExit("Missing Victoria lighting, lamps or precipitation mesh")
+# Pair each screenshot with its last applied preset, including the return to Auto.
+expected = [("Frame1", 1, 1), ("Frame3", 2, 2), ("Frame5", 3, 3)]
+study = "PCSP_WeatherStudy" in text
+if study:
+    expected += [("DaySnow", 0, 3), ("ClearDawn", 1, 1),
+                 ("ClearSunset", 2, 1), ("ClearNight", 3, 1)]
+expected.append(("Frame7", 0, 0))
+if f"street=1 time=3 weather={1 if study else 3} hud=1" not in text or "CanalSmoke follow=1" not in text:
+    raise SystemExit("Missing street HUD or citizen follow")
+presets = {}
+active = None
+for line in text.splitlines():
+    if match := re.search(r"Canal: time=(\d+) weather=(\d+)", line):
+        active = tuple(map(int, match.groups()))
+    if match := re.search(r'Tracing Screenshot "([^"]+)"', line):
+        presets[match[1]] = active
+for frame, time, weather in expected:
+    shot = saved/"Canal"/f"{frame}.png"
+    if presets.get(frame) != (time, weather) or not shot.is_file() or shot.stat().st_size < 4096:
+        raise SystemExit(f"Missing or mismatched capture {shot}, preset={presets.get(frame)}")
+print(f"PASS | {instances} instanced + {rigs} rigs | speed {speed.group(1)} | {len(expected)} captures | returned to follow")
