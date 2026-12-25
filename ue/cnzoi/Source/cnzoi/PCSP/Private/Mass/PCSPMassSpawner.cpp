@@ -1,4 +1,5 @@
 #include "PCSPMassSpawner.h"
+#include "CanalRig.h"
 
 #include "PCSPMassFragments.h"
 #include "PCSPMassNavigation.h"
@@ -28,6 +29,8 @@
 
 namespace
 {
+	static TAutoConsoleVariable<int32> CVarCanalCast(TEXT("pcsp.CanalCast"), 18,
+		TEXT("Near rig budget. Set to zero before spawning to restore original ISMs."));
 	static TAutoConsoleVariable<int32> CVarPCSPSelectionShell(
 		TEXT("pcsp.SelectionShell"), 0,
 		TEXT("Optional duplicate animated selection hull. Default 0 uses only the HUD arrow to avoid silhouette artifacts."),
@@ -295,6 +298,28 @@ int32 APCSPMassSpawner::SpawnMassEntities()
 		SelectionHighlight->ClearInstances();
 	}
 	SetupCategoryMaterials();
+	// The close and distant meshes use the same stable ID mapping. Keep the original
+	// representation intact for baseline runs and if the optional kit is incomplete.
+	bCanalCrowd = bUsingCharacterRepresentation && FApp::CanEverRender()
+		&& CVarCanalCast.GetValueOnGameThread() > 0;
+	if (bCanalCrowd)
+	{
+		UStaticMesh* Bodies[] = {
+			LoadObject<UStaticMesh>(nullptr, TEXT("/Game/PCSP/Canal/SM_Iris.SM_Iris")),
+			LoadObject<UStaticMesh>(nullptr, TEXT("/Game/PCSP/Canal/SM_Bram.SM_Bram")),
+			LoadObject<UStaticMesh>(nullptr, TEXT("/Game/PCSP/Canal/SM_Celia.SM_Celia")) };
+		bCanalCrowd = Bodies[0] && Bodies[1] && Bodies[2];
+		if (bCanalCrowd)
+		{
+			for (int32 I = 0; I < 6; ++I)
+			{
+				UInstancedStaticMeshComponent* Group = CategoryRepresentations[I];
+				Group->SetStaticMesh(Bodies[I/2]);
+				Group->SetMaterial(0, Bodies[I/2]->GetMaterial(0));
+				Group->SetNumCustomDataFloats(4);
+			}
+		}
+	}
 
 	FMassEntityManager& EntityManager = MassSubsystem->GetMutableEntityManager();
 	TArray<const UScriptStruct*> Composition;
@@ -510,11 +535,11 @@ int32 APCSPMassSpawner::SpawnMassEntities()
 		MoveTarget.Speed = PCSPMassRuntime::ScaledSpeed(260.f, BodyRadius);
 		MoveTarget.AgentRadius = BodyRadius;
 
-		const int32 CategoryIndex = CategoryComponentIndex(Intent.Category, false);
+		const int32 CategoryIndex = bCanalCrowd ? (Index%3)*2 : CategoryComponentIndex(Intent.Category, false);
 		const int32 InstanceIndex = CategoryRepresentations[CategoryIndex]->AddInstance(
 			MakeRepresentationTransform(Transform.GetTransform(), Index, false,
 				World->GetTimeSeconds()), true);
-		if (bUsingVertexAnimation)
+		if (bUsingVertexAnimation && !bCanalCrowd)
 		{
 			FAnimToTextureAutoPlayData Playback;
 			UAnimToTextureInstancePlaybackLibrary::GetAutoPlayDataFromDataAsset(
@@ -526,10 +551,11 @@ int32 APCSPMassSpawner::SpawnMassEntities()
 	}
 
 	const FString ConfigPath = UPCSPTrajectoryLogComponent::GetSessionDir() / TEXT("mass_run_config.json");
-	const TCHAR* RepresentationName = bUsingVertexAnimation ? TEXT("anim_to_texture_category_ism")
+	const TCHAR* RepresentationName = bCanalCrowd ? TEXT("canal_rigs_and_ism")
+		: bUsingVertexAnimation ? TEXT("anim_to_texture_category_ism")
 		: bUsingCharacterRepresentation ? TEXT("manny_category_ism_procedural_fallback")
 		: TEXT("legacy_cylinder_ism");
-	const FString RepresentationPath = bUsingCharacterRepresentation
+	const FString RepresentationPath = bCanalCrowd ? FString(TEXT("/Game/PCSP/Canal")) : bUsingCharacterRepresentation
 		? RepresentationMesh->GetPathName() : TEXT("/Engine/BasicShapes/Cylinder");
 	const IConsoleVariable* AgentCollisionCVar =
 		IConsoleManager::Get().FindConsoleVariable(TEXT("pcsp.MassAgentCollision"));
@@ -602,6 +628,9 @@ int32 APCSPMassSpawner::SpawnMassEntities()
 
 void APCSPMassSpawner::DestroyMassEntities()
 {
+	for (UCanalRig* Rig : CloseCast) { Rig->DestroyComponent(); }
+	CloseCast.Reset();
+	bSelectedInCast = false;
 	bWaitingForSpawn = false;
 	UWorld* World = GetWorld();
 	UMassEntitySubsystem* MassSubsystem = World ? World->GetSubsystem<UMassEntitySubsystem>() : nullptr;
@@ -802,6 +831,9 @@ void APCSPMassSpawner::UpdateRepresentation()
 	StableIndicesByCategory.SetNum(RepresentationGroupCount);
 	for (TArray<int32>& StableIndices : StableIndicesByCategory) { StableIndices.Reset(); }
 	RepresentationSamples.SetNum(SpawnedEntities.Num());
+	TArray<TPair<float,int32>> Candidates;
+	const int32 Limit = bCanalCrowd
+		? FMath::Clamp(CVarCanalCast.GetValueOnGameThread(), 0, 64) : 0;
 
 	for (int32 StableIndex = 0; StableIndex < SpawnedEntities.Num(); ++StableIndex)
 	{
@@ -822,7 +854,8 @@ void APCSPMassSpawner::UpdateRepresentation()
 			const FPCSPMassMoveTargetFragment& MoveTarget =
 				EntityManager.GetFragmentDataChecked<FPCSPMassMoveTargetFragment>(Entity);
 			Sample.EntityTransform = Transform.GetTransform();
-			Sample.CategoryIndex = CategoryComponentIndex(Intent.Category, MoveTarget.bMoving);
+			Sample.CategoryIndex = bCanalCrowd ? (StableIndex%3)*2 + int32(MoveTarget.bMoving)
+				: CategoryComponentIndex(Intent.Category, MoveTarget.bMoving);
 			Sample.WalkPlayRate = PCSPMassRuntime::WalkAnimationPlayRate(
 				MoveTarget.Speed, MoveTarget.AgentRadius);
 			Sample.bValid = true;
@@ -838,10 +871,64 @@ void APCSPMassSpawner::UpdateRepresentation()
 			Sample.NextSampleTime = WorldTime + TierInterval;
 		}
 
+		if (Limit)
+		{
+			const float Dist = FVector::DistSquared(ViewLocation, Sample.EntityTransform.GetLocation());
+			if (Dist < FMath::Square(2300.f * GetRepresentationScale()) || StableIndex == HighlightedStableIndex)
+			{
+				Candidates.Emplace(StableIndex == HighlightedStableIndex ? -1.f : Dist, StableIndex);
+			}
+		}
+	}
+
+	// Keep the same rig as distance ranks change. Only replace an ISM after a successful bind.
+	Candidates.Sort([](const auto& A, const auto& B) { return A.Key < B.Key; });
+	TSet<int32> Dressed;
+	const int32 Count = FMath::Min(Limit, Candidates.Num());
+	for (int32 I = 0; I < Count; ++I) { Dressed.Add(Candidates[I].Value); }
+	for (UCanalRig* Rig : CloseCast)
+	{
+		if (!Dressed.Contains(Rig->CitizenId())) { Rig->SetVisibility(false); }
+	}
+	for (int32 I = 0; I < Count; ++I)
+	{
+		const int32 Id = Candidates[I].Value;
+		UCanalRig* Rig = nullptr;
+		for (UCanalRig* Candidate : CloseCast)
+		{
+			if (Candidate->CitizenId() == Id) { Rig = Candidate; break; }
+			if (!Candidate->IsVisible()) { Rig = Candidate; }
+		}
+		if (!Rig)
+		{
+			Rig = NewObject<UCanalRig>(this);
+			Rig->RegisterComponent();
+			CloseCast.Add(Rig);
+		}
+		if (!Rig->Dress(1 + Id % 3))
+		{
+			Dressed.Remove(Id);
+			Rig->SetVisibility(false);
+			continue;
+		}
+		const auto& Sample = RepresentationSamples[Id];
+		const auto& Move = EntityManager.GetFragmentDataChecked<FPCSPMassMoveTargetFragment>(SpawnedEntities[Id]);
+		const auto& Intent = EntityManager.GetFragmentDataChecked<FPCSPMassIntentFragment>(SpawnedEntities[Id]);
+		FTransform Transform = Sample.EntityTransform;
+		Transform.SetScale3D(FVector(GetRepresentationScale()));
+		Rig->SetVisibility(true);
+		Rig->Present(Transform, Id, Move.bMoving ? Move.Speed / GetRepresentationScale() : 0.f,
+			Intent.InteractionEndTime > WorldTime, World->GetDeltaSeconds());
+	}
+	bSelectedInCast = Dressed.Contains(HighlightedStableIndex);
+	for (int32 StableIndex = 0; StableIndex < SpawnedEntities.Num(); ++StableIndex)
+	{
+		if (Dressed.Contains(StableIndex) || !EntityManager.IsEntityValid(SpawnedEntities[StableIndex])) { continue; }
+		const FRepresentationSample& Sample = RepresentationSamples[StableIndex];
 		// Without the outline material the shell is a second lit copy of the body in
 		// the same pose. Drawing only one of the two is what keeps the selection
 		// readable instead of a z-fighting mix of both materials.
-		if (CVarPCSPSelectionShell.GetValueOnGameThread() != 0
+		if (!bCanalCrowd && CVarPCSPSelectionShell.GetValueOnGameThread() != 0
 			&& !bUsingOutlineShell && StableIndex == HighlightedStableIndex) { continue; }
 
 		TransformsByCategory[Sample.CategoryIndex].Add(MakeRepresentationTransform(
@@ -879,6 +966,23 @@ void APCSPMassSpawner::UpdateRepresentation()
 			bCustomDataLost = true;
 		}
 
+		if (bCanalCrowd)
+		{
+			// Push swing in world space so the material needs no per-vertex trigonometry.
+			const float Scale = GetRepresentationScale();
+			for (int32 I = 0; I < Transforms.Num(); ++I)
+			{
+				const bool Moving = CategoryIndex%2 != 0;
+				const float Phase = StableIndices[I]*.731f + WorldTime * (Moving ? 8.25f*PlaybackRates[I] : 2.1f);
+				const FVector Swing = Transforms[I].GetRotation().GetForwardVector()
+					* (Moving ? 34.f * Scale * FMath::Sin(Phase) : 0.f);
+				const float Data[] = { float(Swing.X), float(Swing.Y),
+					Moving ? 12.f*Scale*FMath::Cos(Phase) : 0.f,
+					Scale*(Moving ? 2.8f*FMath::Abs(FMath::Cos(Phase)) : .46f*FMath::Sin(Phase)) };
+				Component->SetCustomData(I, MakeArrayView(Data), I+1 == Transforms.Num());
+			}
+			continue;
+		}
 		if (!bUsingVertexAnimation)
 		{
 			AutoPlayKeys.Reset();
@@ -951,8 +1055,8 @@ void APCSPMassSpawner::UpdateRepresentation()
 			ActiveGroups += InstanceCount > 0 ? 1 : 0;
 		}
 		UE_LOG(LogTemp, Display,
-			TEXT("PCSPMassSpawner: category-tinted bodies=%d active_groups=%d head_indicators=0 gpu_animation=%s"),
-			VisibleAgents, ActiveGroups, bUsingVertexAnimation ? TEXT("true") : TEXT("false"));
+			TEXT("PCSPMassSpawner: instanced bodies=%d active_groups=%d close_rigs=%d head_indicators=0 gpu_animation=%s"),
+			VisibleAgents, ActiveGroups, Dressed.Num(), (bCanalCrowd || bUsingVertexAnimation) ? TEXT("true") : TEXT("false"));
 		bLoggedCategoryVisualization = true;
 	}
 }
@@ -1074,7 +1178,7 @@ void APCSPMassSpawner::UpdateSelectionHighlight(const float WorldTime)
 	// so the two hold one pose. The outline material widens it along the vertex
 	// normal and draws back faces only, leaving a bright rim at the silhouette;
 	// without that material it stands in for the body instead.
-	const bool bVisible = CVarPCSPSelectionShell.GetValueOnGameThread() != 0
+	const bool bVisible = !bCanalCrowd && !bSelectedInCast && CVarPCSPSelectionShell.GetValueOnGameThread() != 0
 		&& RepresentationSamples.IsValidIndex(HighlightedStableIndex)
 		&& RepresentationSamples[HighlightedStableIndex].bValid;
 	if (!bVisible)
@@ -1119,6 +1223,10 @@ FTransform APCSPMassSpawner::MakeRepresentationTransform(const FTransform& Entit
 			LegacyCylinderScale * Scale);
 	}
 	const FQuat EntityRotation = EntityTransform.GetRotation();
+	if (bCanalCrowd)
+	{
+		return FTransform(EntityRotation, EntityTransform.GetLocation(), FVector(Scale));
+	}
 	if (bUsingVertexAnimation)
 	{
 		return FTransform(EntityRotation * RepresentationRotationOffset.Quaternion(),

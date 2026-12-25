@@ -44,6 +44,12 @@ public:
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 	virtual void PlayerTick(float DeltaSeconds) override;
 	virtual void SetupInputComponent() override;
+	void ToggleStreet();
+	void CycleTime();
+	void CycleWeather();
+	bool InStreet() const;
+	int32 TimePreset = 0;
+	int32 WeatherPreset = 0;
 
 	/** Agent selected for HUD inspection; it may be selected while the camera remains in overview. */
 	UFUNCTION(BlueprintCallable, Category="PCSP|Demo")
@@ -115,6 +121,12 @@ public:
 	TObjectPtr<UPCSPDemoHUDWidgetBase> DemoHud = nullptr;
 
 protected:
+	UPROPERTY(Transient) TObjectPtr<class ACanalWalker> Walker;
+	UPROPERTY(Transient) TObjectPtr<APawn> SurveyPawn;
+	FRotator SurveyRotation;
+	void UpdateStreet(float Dt);
+	void ApplySky();
+	UPROPERTY(Transient) TObjectPtr<class ACanalWeather> Atmosphere;
 	void HandleFocusKey();
 	void HandleCycleNext();
 	void HandleCyclePrev();

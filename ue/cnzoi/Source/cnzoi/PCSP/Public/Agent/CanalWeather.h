@@ -1,0 +1,37 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/Actor.h"
+#include "CanalWeather.generated.h"
+
+/** One visual rig per local Victoria session. No simulation or policy state. */
+UCLASS(NotBlueprintable, Transient)
+class ACanalWeather : public AActor
+{
+    GENERATED_BODY()
+public:
+    ACanalWeather();
+    virtual void BeginPlay() override;
+    virtual void Tick(float Dt) override;
+    void Select(int32 Time, int32 Weather);
+
+private:
+    void UpdateSky(float Rain, float Snow);
+    void UpdateLamps();
+    UPROPERTY() TObjectPtr<class UStaticMeshComponent> Precipitation;
+    UPROPERTY() TArray<TObjectPtr<class UPointLightComponent>> Lamps;
+    UPROPERTY() TObjectPtr<class UMaterialParameterCollectionInstance> Sky;
+    UPROPERTY() TObjectPtr<class UMaterialParameterCollectionInstance> WeatherControl;
+    TWeakObjectPtr<class UDirectionalLightComponent> Sun;
+    TWeakObjectPtr<class USkyLightComponent> Fill;
+    TWeakObjectPtr<class UExponentialHeightFogComponent> Fog;
+    TArray<FVector> Sockets;
+    FVector Weights = FVector::ZeroVector; // Morning, sunset, night. Remainder is day.
+    FVector Previous = FVector::ZeroVector;
+    FVector Target = FVector::ZeroVector;
+    FVector2D Water = FVector2D::ZeroVector;
+    FVector2D LastWater = FVector2D::ZeroVector;
+    int32 Forecast = 0;
+    float LightAge = 0, WeatherAge = 0, LampAge = 0, LampPower = 0;
+    bool bSettled = false;
+};

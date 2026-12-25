@@ -65,7 +65,7 @@ float2 tile=type==2 ? float2(35,22) : float2(79,37);
 """ + JOINTS
 FACADE=WEATHER+NOISE+BASIS+STONE+"""
 float3 c=Paint.rgb;
-float3 sun=normalize(float3(.71,-.49,.5));
+float3 sun=normalize(ToSun.rgb);
 float diffuse=dot(N,sun);
 float rim=pow(1.-saturate(dot(N,V)),4.);
 float3 band=lerp(float3(.79,.87,1.06),float3(1.09,1.02,.92),smoothstep(.07,.18,diffuse));
@@ -103,32 +103,57 @@ if(type==1 || type==2) {
 } else {
     c*=.83+.24*patina+.075*grain*fadeDist;
 }
-return c*band*(1.-rain*.14);
+float cover=Snow*smoothstep(.32,.83,ng.z)*smoothstep(.16,.59,patina+.19*grain);
+float3 frost=float3(.71,.775,.835)*(.87+.19*patina+.105*grain-.09*joint);
+return lerp(c*lerp(band,1.,.81*Snow+.56*rain)*(1.-rain*.14),frost,cover);
 """
 FACADE_NORMAL=NOISE+BASIS+STONE+"""
 float height=(type==1 ? .73 : .04)*(1.-joint)+grain*.09;
 if(type==2) height=1.18*frac(q.y)-joint*.38+grain*.066;
 if(type==3 || type==4) height=.11*patina;
-height*=detail;
+height*=detail*(1.-.72*Snow*smoothstep(.32,.83,ng.z));
 """ + RELIEF
 EMISSION=WEATHER+"""
 float type=round(Finish*10.);
 float rim=pow(1.-saturate(dot(N,V)),4.);
 if(type==4) {
     float curtain=lerp(.58,1.1,smoothstep(.0,.34,Tex.x*(1.-Tex.x)*1.33));
-    return Paint.rgb*(Paint.b>.78?18.:(.75+.76*rain)*curtain*(.88+.12*sin(Tex.x*54.)));
+    return Paint.rgb*(Paint.b>.78?18.:(.75+.76*rain+1.52*Night+.73*Sunset+.51*Snow)*curtain*(.88+.12*sin(Tex.x*54.)));
 }
-return Paint.rgb*(.059+.12*rim)+(type==3 ? float3(.022,.048,.088)*(.20+rim) : 0.);
+float3 frost=float3(.034,.05,.067)*Snow*Night*smoothstep(.32,.84,N.z);
+return frost+Paint.rgb*(.059+.12*rim)*(1.-Night*.47)+(type==3 ? float3(.022,.048,.088)*(.20+rim) : 0.);
 """
 ROUGH=WEATHER+"""
 float type=round(Finish*10.);
-return type==3 ? .135 : type==6 ? .29 : type==2 ? .59-.34*wet : .79-.12*wet;
+float rough=type==3 ? .135 : type==6 ? .29 : type==2 ? .59-.34*wet : .79-.12*wet;
+return lerp(rough,.84,Snow*smoothstep(.32,.83,Parameters.TangentToWorld[2].z));
 """
 PAVING=WEATHER+NOISE+BASIS+"""
 float2 tile=float2(TILES);
 """ + JOINTS + """
 float footprint=brush.fbm(st*.0027+12.);
 float pool=smoothstep(.52,.66,footprint+.21*wet)*wet;
+// Wind-scoured patches, compressed snow in tram lanes and exposed steel.
+float drift=brush.fbm(st*float2(.0031,.0083)+patina*.61);
+float powder=.61*drift+.29*patina+.10*grain-.065*joint;
+float lane=0.;
+float steel=0.;
+TRACK_MASK
+float deposit=Snow*smoothstep(.4,.86,ng.z);
+float blanket=deposit*smoothstep(.23,.47,powder-.22*lane)*(1.-steel);
+float slush=saturate(deposit-blanket)*(1.-steel);
+pool=max(pool,slush*(.45+.48*footprint));
+"""
+TRACK_MASK="""
+float trackDist=min(abs(P.y),min(abs(P.y-11900.),abs(P.y-28600.)));
+float toRail=abs(abs(trackDist-267.)-76.);
+lane=1.-smoothstep(8.,64.+45.*patina,toRail);
+steel=1.-smoothstep(4.,7.+fwidth(trackDist),toRail);
+"""
+SNOW_PAVING="""
+float3 ice=lerp(float3(.46,.481,.493),float3(.78,.822,.857),smoothstep(.21,.6,powder));
+ice*=.905+.16*drift+.068*grain-.048*joint;
+return lerp(c*(1.-.32*slush),ice,blanket);
 """
 PAVE_COLOR="""
 float3 c=float3(TINT)*block*(1.-.53*joint);
@@ -167,6 +192,7 @@ float ring=sin((radius-age*.25)*115.)*exp(-abs(radius-age*.25)*43.)*(1.-age)*rai
 """
 PAVE_NORMAL=RIPPLE+"""
 float height=lerp(1.34*smoothstep(.1,3.,seam)+grain*.18+id*.31,ring*.42,pool)*detail;
+height=lerp(height,drift*2.9+grain*.14*detail,blanket);
 """ + RELIEF
 FLOW=WEATHER+NOISE+BASIS+RIPPLE+"""
 float2 p=P.xy;
@@ -178,11 +204,11 @@ float wave=sin(p.y*.035+swell*6.-T*2.2)+.45*sin(dot(p,float2(.027,.052))+T*1.76)
 """
 CANAL=FLOW+"""
 float fresnel=pow(1.-saturate(dot(N,V)),3.);
-float3 light=normalize(float3(.71,-.49,.5));
+float3 light=normalize(ToSun.rgb);
 float sparkle=pow(saturate(dot(reflect(-V,N),light)),88.);
 float foam=(1.-smoothstep(.0,.065,shore))*(.13+.32*riffle);
 float3 body=lerp(float3(.012,.054,.071),float3(.022,.21,.231),saturate(.12+shore*.58+swell*.3));
-return lerp(body,float3(.40,.64,.77),fresnel*.83)+foam+sparkle*.51+max(0.,ring)*.54;
+return lerp(body,float3(.40,.64,.77),fresnel*.83)+foam+sparkle*.51*(1.-.71*Snow)+max(0.,ring)*.54;
 """
 CANAL_NORMAL=FLOW+"""
 float height=5.*swell+1.72*wave+riffle*3.4+ring*.76;
@@ -201,17 +227,21 @@ float outline=1.-along*along-across*(.82+.28*across)+.10*sin(along*43.+uv.x*3.);
 LEAF_COLOR=LEAVES+"""
 float veinLight=smoothstep(.46,.499,vein)*.19+.16*(1.-smoothstep(.02,.055,across));
 float scatter=.8+.32*smoothstep(.2,.83,Tex.y)+veinLight;
-return Paint.rgb*lerp(.79+.12*sin(P.z*.076+P.x*.22),scatter,leaf)*(1.-.18*rain);
+float3 base=Paint.rgb*lerp(.79+.12*sin(P.z*.076+P.x*.22),scatter,leaf)*(1.-.18*rain);
+float branch=.31*sin(P.x*.025+P.y*.007)+.24*cos(P.z*.021-P.y*.013);
+float top=smoothstep(-.07,.85,N.z+.19*leaf+branch+.32*Tex.y);
+base*=1.-.48*Snow*leaf;
+return lerp(base,float3(.68,.735,.796)*scatter,top*Snow*lerp(.28,.98,leaf));
 """
 WIND=WEATHER+"""
 float tip=saturate((P.z-175.)*.0013);
 float gust=sin(T*1.8+dot(P.xy,float2(.0026,.0039)))+.54*sin(T*3.2-P.x*.007);
 float flutter=step(.46,Finish)*Tex.y*sin(T*6.3+dot(P,float3(.08,.029,.033)));
-float bend=(1.+rain*.7)*tip;
+float bend=(1.+rain*.7+Snow*.38)*tip;
 return float3(10.*gust+3.5*flutter,4.8*gust,3.2*flutter)*bend;
 """
 # Post-tone contours are one-sided so silhouettes don't get a second dark halo.
-AIR=WEATHER+NOISE+"""
+AIR=WEATHER+"""
 float2 uv=GetDefaultSceneTextureUV(Parameters,14);
 float2 duv=GetSceneTextureBufferSize(14).zw;
 float2 depthUV=GetDefaultSceneTextureUV(Parameters,1);
@@ -231,39 +261,53 @@ float obscured=0.;
 float ink=smoothstep(.013,.059,edge)*(1.-smoothstep(7000.,34000.,z));
 float3 col=Scene.rgb+clamp((Scene.rgb-blur*.25)*.15,-.034,.034);
 col*=1.-.028*obscured;
-col=lerp(col,col*float3(.34,.37,.45),ink*.34);
-float2 screen=ScreenPos.xy;
-float aerial=smoothstep(2800.,53000.,z);
+col=lerp(col,col*float3(.34,.37,.45),ink*.14);
+// Scattering and colour response only. Droplets and snow have their own depth-tested pass.
 float sky=smoothstep(96000.,165000.,z);
-float haze=smoothstep(.42,.91,col.b)*smoothstep(.23,.76,col.r);
-float daylight=1.-rain*.77;
-float cloudMask=smoothstep(.38,.82,col.r);
-float3 blueSky=col*float3(.98,1.14,1.22)+float3(.023,.042,.077);
-float3 sunlit=col*float3(1.26,1.145,1.084)+float3(.086,.068,.048);
-col=lerp(col,lerp(blueSky,sunlit,cloudMask),sky*daylight);
-float3 veil=lerp(float3(.66,.79,.99),float3(1.,.903,.826),haze);
-col=lerp(col,veil,.42*smoothstep(10500.,52400.,z)*(1.-sky)*daylight);
-col+=float3(.078,.055,.036)*aerial*daylight;
-col+=float3(.014,.019,.038)*(1.-smoothstep(.08,.61,col.g))*daylight;
-col=lerp(col,col*float3(.64,.75,.89),rain*.8);
-col=lerp(col,float3(.51,.61,.74),rain*(.07+aerial*.34));
-if (rain>.01) {
-    float streaks=0.;
-    [unroll] for(int i=0;i<3;i++){
-        float2 g=float2(screen.x+screen.y*(.085+.018*i),screen.y)*float2(128.+77.*i,6.+3.*i);
-        float lane=brush.hash(float2(floor(g.x),i));
-        g.y+=lane*73.-T*(6.7+i*1.91)*(1.+lane*.41);
-        float2 cell=floor(g);
-        float drop=brush.hash(cell);
-        float2 f=frac(g);
-        float width=abs(f.x-.15-.7*drop);
-        float tail=1.-smoothstep(.0,.041+.087*drop,abs(f.y-.19-.6*brush.hash(cell+76.)));
-        streaks+=(1.-smoothstep(.008,.11,width))*tail*step(.58,drop);
-    }
-    col+=streaks*rain*.153*saturate(z/540.);
-}
+float clouds=saturate(.66*rain+.92*Snow);
+float depthKm=min(z*.00001,1.);
+float mist=1.-exp(-depthKm*(1.46+1.66*Morning+2.2*rain+5.8*Snow));
+float lamps=saturate((col.r-col.b)*2.5)*smoothstep(.44,.89,col.r);
+float L=dot(col,float3(.2126,.7152,.0722));
+float3 veil=lerp(float3(.65,.76,.88),float3(.93,.79,.68),Morning);
+veil=lerp(veil,float3(.93,.55,.39),Sunset);
+veil=lerp(veil,float3(.69,.766,.82),clouds);
+veil=lerp(veil,float3(.139,.181,.247)+.105*Snow,Night);
+float3 shadow=float3(.013,.025,.041)*(1.-smoothstep(.04,.5,L));
+col+=shadow*(1.-.41*Night);
+col+=float3(.006,.019,.041)*Sunset*(1.-smoothstep(.09,.42,L));
+col=lerp(col,col*float3(1.054,1.014,.969),Morning);
+col=lerp(col,col*float3(1.045,.955,.89)+float3(.07,.024,.039)*mist,Sunset);
+col=lerp(col,col*float3(.795,.879,.96)+float3(.011,.018,.034),Night*(1.-lamps*.87));
+col=lerp(col,L*float3(.96,1.,1.06),clouds*.32*(1.-lamps));
+col=lerp(col,veil,lerp(.55*mist,.1+.52*clouds,sky)*(1.-.73*lamps));
 return saturate(col);
 """
+
+
+def lighting_collection():
+    # Append without changing the GUIDs of the existing scalar parameters.
+    root='/Game/PCSP/Canal'
+    name='MPC_Canal'
+    asset=(lib.load_asset(root+'/'+name) if lib.does_asset_exist(root+'/'+name)
+           else tools.create_asset(name,root,u.MaterialParameterCollection,u.MaterialParameterCollectionFactoryNew()))
+    dirty=False
+    for prop,cls,required,default in [
+            ('scalar_parameters',u.CollectionScalarParameter,('Snow','Sunset','Night','Morning'),0.),
+            ('vector_parameters',u.CollectionVectorParameter,('ToSun',),u.LinearColor(.71,-.49,.5,1.))]:
+        params=list(asset.get_editor_property(prop))
+        existing={str(p.get_editor_property('parameter_name')) for p in params}
+        for key in required:
+            if key not in existing:
+                param=cls()
+                param.set_editor_properties(dict(parameter_name=key,default_value=default))
+                params.append(param)
+        if len(params)>len(existing):
+            asset.set_editor_property(prop,params)
+            dirty=True
+    if dirty:
+        assert lib.save_loaded_asset(asset,False)
+    return asset
 
 
 def weather_collection():
@@ -322,12 +366,15 @@ def material(name,weather,base=None,normal=None,rough=None,glow=None,kind='surfa
 
     source('T',u.MaterialExpressionTime)
     source('Weather',u.MaterialExpressionCollectionParameter,collection=weather,parameter_name='Rain')
+    if kind!='steam':
+        lighting=lighting_collection()
+        for parameter in ('Sunset','Night','Snow','Morning','ToSun'):
+            source(parameter,u.MaterialExpressionCollectionParameter,collection=lighting,parameter_name=parameter)
     if kind=='air':
         mat.set_editor_property('material_domain',u.MaterialDomain.MD_POST_PROCESS)
         mat.set_editor_property('blendable_location',u.BlendableLocation.BL_SCENE_COLOR_AFTER_TONEMAPPING)
         source('Scene',u.MaterialExpressionSceneTexture,scene_texture_id=u.SceneTextureId.PPI_POST_PROCESS_INPUT0)
         source('Zed',u.MaterialExpressionSceneTexture,scene_texture_id=u.SceneTextureId.PPI_SCENE_DEPTH)
-        source('ScreenPos',u.MaterialExpressionScreenPosition)
     else:
         mat.set_editor_property('tangent_space_normal',False)
         source('P',u.MaterialExpressionWorldPosition)
@@ -337,7 +384,13 @@ def material(name,weather,base=None,normal=None,rough=None,glow=None,kind='surfa
         mat.set_editor_properties(dict(blend_mode=u.BlendMode.BLEND_TRANSLUCENT,
                                        shading_model=u.MaterialShadingModel.MSM_UNLIT))
         source('Center',u.MaterialExpressionObjectPositionWS)
-    if kind in ('house','tree'):
+    if kind=='field':
+        mat.set_editor_properties(dict(two_sided=True,blend_mode=u.BlendMode.BLEND_TRANSLUCENT,
+                                       shading_model=u.MaterialShadingModel.MSM_DEFAULT_LIT))
+        # Volumetric non-directional translucency receives nearby lamp light.
+        base='return float3(.63,.67,.72)*(.38+.62*Snow);'
+        source('Eye',u.MaterialExpressionCameraPositionWS)
+    if kind in ('house','tree','field'):
         source('Tex',u.MaterialExpressionTextureCoordinate)
         source('Paint',u.MaterialExpressionVertexColor)
         nodes['Finish']=(nodes['Paint'][0],'A')
@@ -363,6 +416,10 @@ def material(name,weather,base=None,normal=None,rough=None,glow=None,kind='surfa
 
     if kind=='steam':
         output(STEAM,mp.MP_OPACITY,800,True)
+    if kind=='field':
+        import victorian_precipitation as precipitation
+        output(WEATHER+precipitation.OPACITY,mp.MP_OPACITY,800,True)
+        output(WEATHER+precipitation.VERTEX,mp.MP_WORLD_POSITION_OFFSET,1000)
     if kind=='tree':
         mat.set_editor_properties(dict(two_sided=True,blend_mode=u.BlendMode.BLEND_MASKED))
         output(LEAVES+'return lerp(1.,step(0.,outline),leaf);',mp.MP_OPACITY_MASK,800,True)
@@ -384,16 +441,18 @@ def steam_material(weather):
                     kind='steam')
 
 
-def make_materials():
+def make_materials(rebuild_steam=True):
     weather=weather_collection()
-    mats={'Steam':steam_material(weather),'House':material('M_PaintedStone',weather,FACADE,FACADE_NORMAL,ROUGH,EMISSION,'house'),
+    mats={'Steam':steam_material(weather) if rebuild_steam else lib.load_asset(ROOT+'/M_Steam'),
+          'House':material('M_PaintedStone',weather,FACADE,FACADE_NORMAL,ROUGH,EMISSION,'house'),
           'Air':material('M_VictoriaAtmosphere',weather,glow=AIR,kind='air'),
           'Tree':material('M_Linden',weather,LEAF_COLOR,rough=WEATHER+'return .69-rain*.3;',
-                          glow='return Paint.rgb*(.06+.18*step(.46,Finish));',kind='tree'),
+                          glow='return Paint.rgb*(.06+.18*step(.46,Finish))*(1.-.93*Snow);',kind='tree'),
           'Water':material('M_Canal',weather,CANAL,CANAL_NORMAL,WEATHER+'return .115+.13*rain;')}
     for key,tile,tint in [('Road','39,24','.185,.165,.156'),('Walk','106,67','.45,.376,.309'),
                           ('Court','71,71','.36,.335,.314'),('Trim','110,46','.65,.54,.405')]:
-        defs=PAVING.replace('TILES',tile)
-        code=defs+PAVE_COLOR.replace('TINT',tint)+{'Road':ROAD,'Court':COURT}.get(key,'')+'return c;'
-        mats[key]=material('M_'+key,weather,code,defs+PAVE_NORMAL,defs+'return lerp(.78,.16,pool);')
+        defs=PAVING.replace('TILES',tile).replace('TRACK_MASK',TRACK_MASK if key=='Road' else '')
+        code=defs+PAVE_COLOR.replace('TINT',tint)+{'Road':ROAD,'Court':COURT}.get(key,'')+SNOW_PAVING
+        mats[key]=material('M_'+key,weather,code,defs+PAVE_NORMAL,defs+'return lerp(lerp(.78,.16,pool),.87,blanket);',
+                           defs+'return float3(.057,.073,.094)*Night*blanket;')
     return mats
