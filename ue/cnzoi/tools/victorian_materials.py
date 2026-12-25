@@ -236,7 +236,7 @@ float2 screen=ScreenPos.xy;
 float aerial=smoothstep(2800.,53000.,z);
 float sky=smoothstep(96000.,165000.,z);
 float haze=smoothstep(.42,.91,col.b)*smoothstep(.23,.76,col.r);
-float daylight=1.-rain*.77;
+float daylight=(1.-rain*.77)*(1.-Night*.94);
 float cloudMask=smoothstep(.38,.82,col.r);
 float3 blueSky=col*float3(.98,1.14,1.22)+float3(.023,.042,.077);
 float3 sunlit=col*float3(1.26,1.145,1.084)+float3(.086,.068,.048);
@@ -261,6 +261,25 @@ if (rain>.01) {
         streaks+=(1.-smoothstep(.008,.11,width))*tail*step(.58,drop);
     }
     col+=streaks*rain*.153*saturate(z/540.);
+}
+// Grade the skyline separately so warm lit windows survive moonlight.
+float lamps=saturate((col.r-col.b)*1.8)*smoothstep(.48,.92,col.r);
+col=lerp(col,col*float3(1.14,.84,.78)+float3(.12,.033,.037)*aerial,Sunset);
+col=lerp(col,col*float3(.51,.67,.91)+float3(.018,.034,.078),Night*(1.-lamps*.82));
+if(Snow>.001) {
+    col=lerp(col,float3(.74,.82,.92)*(1.-Night*.78),Snow*(.06+.32*aerial));
+    float flakes=0.;
+    [unroll] for(int j=0;j<4;j++){
+        float2 p=screen*float2(1.778,1.)*(10.+8.*j);
+        p.y-=T*(1.25+.17*j);
+        p.x+=.45*sin(.65*T+j)+.31*T;
+        float2 cell=floor(p);
+        float a=brush.hash(cell+j*16.);
+        float2 xy=frac(p)-.5-float2(.27*sin(a*51.+T*1.73),.73*(a-.5));
+        float size=(.014+.045*a)*(.81+.19*sin(T*2.+a*19.));
+        flakes+=(1.-smoothstep(.003,size,length(xy)))*step(.34,a)*smoothstep(70.+j*240.,360.+j*240.,z);
+    }
+    col=lerp(col,float3(.88,.94,1.),saturate(flakes*Snow*.84));
 }
 return saturate(col);
 """
@@ -323,6 +342,9 @@ def material(name,weather,base=None,normal=None,rough=None,glow=None,kind='surfa
     source('T',u.MaterialExpressionTime)
     source('Weather',u.MaterialExpressionCollectionParameter,collection=weather,parameter_name='Rain')
     if kind=='air':
+        lighting=lib.load_asset('/Game/PCSP/Canal/MPC_Canal')
+        for parameter in ('Sunset','Night','Snow'):
+            source(parameter,u.MaterialExpressionCollectionParameter,collection=lighting,parameter_name=parameter)
         mat.set_editor_property('material_domain',u.MaterialDomain.MD_POST_PROCESS)
         mat.set_editor_property('blendable_location',u.BlendableLocation.BL_SCENE_COLOR_AFTER_TONEMAPPING)
         source('Scene',u.MaterialExpressionSceneTexture,scene_texture_id=u.SceneTextureId.PPI_POST_PROCESS_INPUT0)

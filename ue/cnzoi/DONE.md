@@ -2,6 +2,43 @@
 
 Use this file to record completed UE5 work, important implementation decisions, generated artifact paths, failed attempts, and follow-up requirements.
 
+## 2026-12-26 - Victoria street view, crowd and atmosphere
+
+- Added original Blender-generated Lyra, Iris, Bram and Celia rigs, UV atlases,
+  masked metal response, procedural skeletal motion and three reduced crowd
+  meshes. Runtime packages live in `Content/PCSP/Canal`. See the
+  [controls, asset recipe and MCP configuration](docs/guides/canal-cast.md).
+- The observer can possess a separate walking character and restore the free
+  camera. The clock and precipitation buttons change light and material
+  parameters independently. They have no effect on simulation time or policy
+  inputs. The renamed actor observation constant remains 33. No research
+  contract, training or model changes.
+- A first Blender pass exposed a NumPy/vector mismatch. The first UE bake
+  saved array element copies without retaining the material references.
+  Writing the full slot array back fixed this. The first rendered street view
+  showed category mannequins and weak night lighting, leading to the three
+  reduced meshes, character fill and a wider orbit.
+- The independent stdio server supports build, bake, verify and status.
+  Replaced an incomplete slow initial build with a unity build, fixed the
+  observation constant name collision and HUD format checking, and used
+  UTF-8 stdout for the local CLI. Win64 Development editor build succeeded.
+  The installed Fab plugin reports a ToolsetRegistry dependency warning.
+  Offline server tests passed (3). Both asset commandlets completed with
+  zero errors and warnings. Logs are under `Saved/Logs/pipeline_*.log`.
+- Rendered the Visual map at 1280 × 720. `tools/check_canal_smoke.py`
+  verified 1,006 instanced residents and 18 rigs, movement at 297 uu/s,
+  independent sky changes, a live HUD and return to follow. The first
+  reduced meshes needed a V coordinate flip to match FBX texture orientation.
+  A street crossing also exposed player overlap, so near rigs ease sideways
+  around the walkable avatar in street view only. This visual offset does
+  not move the Mass entity.
+  Captures are in `Saved/Canal/Frame{1,3,5,7}.png` and the game log is
+  `Saved/Logs/CanalGame.log`.
+- Follow up with a packaged performance run and a cloth collision pass.
+  Preserve the prior baseline by setting `pcsp.CanalCast 0` before spawning.
+  The visual budget and materials change GPU load. Existing performance
+  results apply to the old presentation.
+
 ## 2026-12-25 - Victorian Visual district
 
 - Retired 2,093 Dieselpunk packages, 44 city material and PCG packages, the
