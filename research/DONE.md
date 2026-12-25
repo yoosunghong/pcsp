@@ -4,6 +4,16 @@ This file holds completed work details, decisions, result paths, and experiment 
 
 ---
 
+## 2026-12-25 - UE 5.9 scaling baseline
+
+- Added `results/ue_sessions/scaling_ue59_20261225/`: 24 matched Actor/Mass runs
+  (128/256/512/1,024 NPCs, seeds 0/1/2) with commands, environment and raw
+  hashes. At 1,024 the wall-clock mean is 360.07 ms (Actor) and 15.76 ms (Mass).
+- Not comparable with the 5.8 numbers below; see
+  `ue/cnzoi/docs/validation/measurement-provenance.md`.
+- No change to the observation/action contract, model, training data or paper
+  results.
+
 ## 2026-12-20 - Observation contract confirmed in UE 5.9
 
 - The UE project now builds on UE 5.9.0 and `PCSP.ObservationContract` passes

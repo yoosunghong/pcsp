@@ -1,14 +1,53 @@
 # UE measurement provenance
 
-Status: 2026-12-19. Every number on this page is **quoted from
-[`DONE.md`](../../DONE.md)**. The session folders and the portfolio pages that
+Status: 2026-12-25. The UE 5.9 baseline below is computed from sessions whose
+summary, environment, commands and hashes are tracked. Every other performance
+number on this page is **quoted from [`DONE.md`](../../DONE.md)**. The session folders and the portfolio pages that
 held the per-run CSV and JSON are excluded by `.gitignore`
 (`/research/results/ue_sessions/*_portfolio_*/`, `/ue/cnzoi/docs/portfolio/`,
 `/PORTFOLIO.md`) and were not present on the machine that wrote this page, so
 nothing here was recomputed from frame logs. Public narrative:
 <https://yoosung.dev/ko/projects/pcsp/>.
 
-## Three separate experiments
+## UE 5.9 scaling baseline (2026-12-25)
+
+Tracked in [`scaling_ue59_20261225/`](../../../../research/results/ue_sessions/scaling_ue59_20261225/):
+`per_run.csv`, `summary.csv`, `environment.json` (engine, GPU and driver, module
+and model SHA-256, commit), `manifest.json` (exact command and background load of
+every attempt) and `raw_sha256.txt`. Raw sessions are only in the local
+`Saved/PCSP/Logs`. Driver: [`tools/run_scaling_benchmark.py`](../../tools/run_scaling_benchmark.py).
+
+Conditions: UE 5.9.0 editor binary with `-game`, Development, commit `7a90958`,
+Ryzen 5 5600X, RTX 3070 Ti 8 GB, Portfolio map, default camera, visible 800×450,
+60 s, 5 s warm-up, seeds 0/1/2, same four CVars as below. Mean ± population SD
+over three seeds.
+
+| NPCs | Actor mean ms (wall clock) | Mass mean ms (wall clock) | Ratio | Actor window-p95 | Mass window-p95 |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 128 | 17.32 ± 0.20 | 5.12 ± 0.06 | 3.4× | 26.9 | 6.0 |
+| 256 | 38.10 ± 0.92 | 5.89 ± 0.10 | 6.5× | 84.6 ± 14.5 | 7.4 |
+| 512 | 101.33 ± 0.13 | 7.45 ± 0.01 | 13.6× | 400 (cap) | 11.8 |
+| 1,024 | 360.07 ± 1.82 | 15.76 ± 0.65 | 22.9× | 400 (cap) | 25.2 |
+
+At 1,024 Mass NPCs: arrivals 3.98 ± 0.07 per NPC per minute (interaction starts),
+Mass policy mean 103.4 ± 4.2 µs. The Mass half is also the all-Mass benchmark.
+
+Limits:
+
+- Means are wall clock. `frame_stats.jsonl` caps each frame at 400 ms, so its
+  Actor mean at 1,024 is only 289.9 ms. Actor p95 at 512 and 1,024 is a lower
+  bound.
+- Not a clean machine. Other processes used 13 to 20% of the CPU during accepted
+  runs (the figure includes kernel and compositor work for the game). Runs above
+  20% were discarded and repeated: 6 of 30 attempts. Per-run load is in
+  `per_run.csv`.
+- **Not a before/after comparison with the 5.8 rows below.** The representation
+  (animated ISM now, static HISM on 2026-09-02) and code changed, and the 5.8
+  hardware was not recorded; `DONE.md` mentions a 4 GB GPU at that time. The
+  change cannot be assigned to the engine.
+- The ratio is the whole execution path, not Behavior Tree cost or model speed.
+
+## Three separate experiments (UE 5.8, quoted)
 
 These are three different runs under three different conditions. Do not combine
 the favourable part of each into one sentence.
@@ -35,7 +74,7 @@ preserved across 1,024 NPCs.
 
 ## To make these reproducible
 
-For each run above, a tracked folder needs: the per-run summary CSV, hardware
+The 5.9 baseline has this. For each quoted 5.8 run, a tracked folder needs: the per-run summary CSV, hardware
 and driver, build configuration and commit, map, resolution, camera, the exact
 command, the aggregation script, and SHA-256 of the raw logs. Until the raw
 sessions are recovered, keep the "quoted from DONE.md" label.

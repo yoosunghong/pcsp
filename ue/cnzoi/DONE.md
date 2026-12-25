@@ -2,6 +2,34 @@
 
 Use this file to record completed UE5 work, important implementation decisions, generated artifact paths, failed attempts, and follow-up requirements.
 
+## 2026-12-25 - UE 5.9 scaling baseline with tracked provenance
+
+- Added `tools/run_scaling_benchmark.py`: sequential, interleaved Actor/Mass runs
+  that wait for an idle machine, record background CPU, repeat contaminated runs
+  and stop if the measured inputs differ from the commit.
+- Ran 128/256/512/1,024 NPCs × 2 paths × seeds 0/1/2 on the Portfolio map
+  (visible 800×450, 60 s). 24 runs accepted; 6 further attempts exceeded 20%
+  background CPU and were discarded. Raw file hashes verified.
+
+| NPCs | Actor mean ms (wall clock) | Mass mean ms (wall clock) | Ratio | Actor window-p95 | Mass window-p95 |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 128 | 17.32 ± 0.20 | 5.12 ± 0.06 | 3.4× | 26.9 | 6.0 |
+| 256 | 38.10 ± 0.92 | 5.89 ± 0.10 | 6.5× | 84.6 ± 14.5 | 7.4 |
+| 512 | 101.33 ± 0.13 | 7.45 ± 0.01 | 13.6× | 400 (cap) | 11.8 |
+| 1,024 | 360.07 ± 1.82 | 15.76 ± 0.65 | 22.9× | 400 (cap) | 25.2 |
+
+- Actor p95 at 512 and 1,024 is at the 400 ms telemetry cap. The cap also lowers
+  the `frame_stats` Actor mean at 1,024 to 289.9 ms, so the table uses the
+  wall-clock CSV. The 2026-09-06 Actor means came from the capped file and are
+  probably understated at high counts.
+- Do not read this as a gain over 5.8: representation, code and probably
+  hardware differ. Accepted runs still had 13 to 20% background CPU.
+- `PCSP.*` automation 17/17 passed. A separate rendered 1,024 Mass smoke at
+  1280×720 showed NPCs, animation and HUD. The 16-agent PIE smoke and the
+  packaged executable's rendering remain untested on 5.9.
+- Results: `research/results/ue_sessions/scaling_ue59_20261225/`. Conditions and
+  limits: [measurement-provenance.md](docs/validation/measurement-provenance.md).
+
 ## 2026-12-25 - Victorian Visual district
 
 - Retired 2,093 Dieselpunk packages, 44 city material and PCG packages, the

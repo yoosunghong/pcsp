@@ -1,0 +1,42 @@
+{
+  "os": "Windows-10-10.0.26300-SP0",
+  "cpu": "AMD Ryzen 5 5600X 6-Core Processor",
+  "logical_cores": 12,
+  "ram_gb": 95.9,
+  "gpu": "NVIDIA GeForce RTX 3070 Ti, 621.24, 8192 MiB",
+  "power_plan": "381b4222-f694-41f0-9685-ff5bb260df2e",
+  "engine": {
+    "MajorVersion": 5,
+    "MinorVersion": 9,
+    "PatchVersion": 0,
+    "Changelist": 61469031,
+    "CompatibleChangelist": 0,
+    "IsLicenseeVersion": 0,
+    "IsPromotedBuild": 1,
+    "BranchName": "++UE5+Release-5.9"
+  },
+  "build": "cnzoiEditor Win64 Development, UnrealEditor.exe -game",
+  "module_sha256": "e789c6687d6f197b71f4efc3273f8e5b14a5c6318141c8aad8cb103ca33f5e4c",
+  "model_sha256": {
+    "pcsp_actor.onnx": "030b21cdefd21e0f33af43cd5bafb38c5198ee53da8047a9c5d52be547ce2862"
+  },
+  "commit": "7a90958b8003352a6a8e724f9fd43491cb1b61ba",
+  "measured_inputs_match_commit": [
+    "ue/cnzoi/Source",
+    "ue/cnzoi/Config",
+    "ue/cnzoi/cnzoi.uproject",
+    "ue/cnzoi/Content/PCSP/Data",
+    "ue/cnzoi/Content/PCSP/Maps/Map_PCSPDistrict_Portfolio.umap",
+    "ue/cnzoi/Content/__ExternalActors__/PCSP/Maps/Map_PCSPDistrict_Portfolio"
+  ],
+  "other_uncommitted_paths": 1,
+  "map": "/Game/PCSP/Maps/Map_PCSPDistrict_Portfolio",
+  "resolution": "800x450",
+  "window": "visible",
+  "camera": "default player start view, not moved",
+  "cvars": "t.IdleWhenNotForeground 0, Slate.bAllowThrottling 0, r.VSync 0, t.MaxFPS 0",
+  "duration_s": 60,
+  "warmup_s": 5,
+  "max_background_pct": 12.0,
+  "max_background_during_pct": 20.0
+}

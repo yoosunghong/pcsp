@@ -112,8 +112,11 @@ Movement is an execution detail, not a policy action. The policy should output s
 - [x] Replace the README link to the untracked `PORTFOLIO.md`; record the three
       quoted measurements with conditions in
       `docs/validation/measurement-provenance.md`.
-- [ ] Recover the raw all-Mass and matched-scaling sessions and track summary
-      CSV, hardware, build, command and hashes.
+- [x] Track summary CSV, hardware, build, command and hashes for the all-Mass
+      and matched-scaling benchmarks. Closed by a new UE 5.9 measurement
+      (2026-12-25, 24 runs), not by recovery: the raw 5.8 sessions are still
+      missing and their numbers stay "quoted from DONE.md". See
+      [measurement-provenance.md](docs/validation/measurement-provenance.md).
 
 The research API contract, v3 observation schema, action ontology, export
 format and checkpoints are unchanged, and the default runtime observation is
