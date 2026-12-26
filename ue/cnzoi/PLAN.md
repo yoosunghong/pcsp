@@ -114,7 +114,8 @@ Movement is an execution detail, not a policy action. The policy should output s
       `docs/validation/measurement-provenance.md`.
 - [x] Track summary CSV, hardware, build, command and hashes for the all-Mass
       and matched-scaling benchmarks. Closed by a new UE 5.9 measurement
-      (2026-12-25, 24 runs), not by recovery: the raw 5.8 sessions are still
+      (2026-12-25, repeated with unclamped frame times 2026-12-27, 24 runs each),
+      not by recovery: the raw 5.8 sessions are still
       missing and their numbers stay "quoted from DONE.md". See
       [measurement-provenance.md](docs/validation/measurement-provenance.md).
 
@@ -541,8 +542,12 @@ Detailed portfolio docs live under [docs/portfolio/](docs/portfolio/).
       on 2026-09-02 with 0 Actor NPCs. At 1,024 Mass entities, frame mean is
       `28.42 ± 0.17 ms` and p95 is `34.14 ± 0.11 ms`. Report:
       [docs/portfolio/benchmarks/all-mass-portfolio-20260902.md](docs/portfolio/benchmarks/all-mass-portfolio-20260902.md).
-- [ ] Attach Unreal Insights captures and report game/navigation/Mass/render
-      breakdown plus memory per NPC. Persona-distinctness by simulation tier is
+- [ ] Check that behaviour is unchanged with `pcsp.AsyncSpatialQueries 1`, then
+      consider it as the default. It cuts the 1,024-Actor frame mean from 370.66
+      to 172.89 ms (2026-12-27, 3 seeds).
+- [ ] Measure memory per NPC. The other half of this item is done: Unreal
+      Insights captures for Actor and Mass at 1,024 NPCs (2026-12-27) are in
+      [measurement-provenance.md](docs/validation/measurement-provenance.md). Persona-distinctness by simulation tier is
       now covered by the [full-PCSP three-seed independent-evaluator audit](../../research/docs/integration/ue-simulation-tier-behavior.md).
       Do not use
       `-RenderOffscreen` results as FPS proof.

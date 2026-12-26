@@ -6,6 +6,11 @@ This file holds completed work details, decisions, result paths, and experiment 
 
 ## 2026-12-25 - UE 5.9 scaling baseline
 
+- 2026-12-27: repeated as `results/ue_sessions/scaling_ue59_uncapped_20261227/`
+  with unclamped frame times; quote this one. At 1,024 the mean is 370.66 ms
+  (Actor) and 15.21 ms (Mass). `scaling_ue59_async_spatial_20261227/` shows that
+  a per-agent all-actor scan causes about 56% of that gap;
+  `insights_ue59_20261227/` has the Unreal Insights captures.
 - Added `results/ue_sessions/scaling_ue59_20261225/`: 24 matched Actor/Mass runs
   (128/256/512/1,024 NPCs, seeds 0/1/2) with commands, environment and raw
   hashes. At 1,024 the wall-clock mean is 360.07 ms (Actor) and 15.76 ms (Mass).

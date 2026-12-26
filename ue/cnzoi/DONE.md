@@ -2,6 +2,34 @@
 
 Use this file to record completed UE5 work, important implementation decisions, generated artifact paths, failed attempts, and follow-up requirements.
 
+## 2026-12-27 - Unclamped 5.9 re-measurement and Insights captures
+
+- Repeated the 24-run matrix with unclamped `wall_ms` logging. All 24 attempts
+  accepted, raw hashes verified. It reproduces the 2026-12-25 means to within
+  4% and replaces its capped p95 values.
+
+| NPCs | Actor mean ms | Mass mean ms | Ratio | Actor p95 / p99 | Mass p95 / p99 |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 128 | 17.57 ± 0.13 | 5.12 ± 0.03 | 3.4× | 23.1 / 27.8 | 6.5 / 7.9 |
+| 256 | 37.52 ± 0.26 | 5.88 ± 0.02 | 6.4× | 58.5 / 73.3 | 7.8 / 9.5 |
+| 512 | 100.47 ± 0.92 | 7.44 ± 0.04 | 13.5× | 184.8 / 376.0 | 10.9 / 12.8 |
+| 1,024 | 370.66 ± 1.30 | 15.21 ± 0.14 | 24.4× | 525.3 / 568.8 | 22.3 / 25.6 |
+
+- Finding: at 1,024 Actors the per-agent all-actor scan in
+  `UPCSPSocialContextComponent::RefreshSummary` is most of the cost. With
+  `pcsp.AsyncSpatialQueries 1` (3 seeds, nothing else changed) the Actor mean
+  drops from 370.66 to 172.89 ms and the ratio to Mass from 24.4× to 11.4×. Do
+  not present 24.4× as the cost of the Actor representation.
+- The CVar stays off: behaviour equivalence was not checked.
+- Unreal Insights screenshots and timer statistics for both paths at 1,024 NPCs:
+  `research/results/ue_sessions/insights_ue59_20261227/`. Memory per NPC was not
+  measured.
+- `run_scaling_benchmark.py` gained `--extra-cvars`.
+- The first unattended night measured nothing: one `unity mcp` process per open Claude
+  session polled the full process list every 14 s and kept the CPU near 75%.
+- Measured in a separate worktree, because switching the branch of the main
+  checkout changes the code under a queued benchmark.
+
 ## 2026-12-25 - UE 5.9 scaling baseline with tracked provenance
 
 - Added `tools/run_scaling_benchmark.py`: sequential, interleaved Actor/Mass runs

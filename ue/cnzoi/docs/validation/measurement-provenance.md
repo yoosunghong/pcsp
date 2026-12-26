@@ -1,6 +1,6 @@
 # UE measurement provenance
 
-Status: 2026-12-25. The UE 5.9 baseline below is computed from sessions whose
+Status: 2026-12-27. The UE 5.9 baselines below are computed from sessions whose
 summary, environment, commands and hashes are tracked. Every other performance
 number on this page is **quoted from [`DONE.md`](../../DONE.md)**. The session folders and the portfolio pages that
 held the per-run CSV and JSON are excluded by `.gitignore`
@@ -9,7 +9,65 @@ held the per-run CSV and JSON are excluded by `.gitignore`
 nothing here was recomputed from frame logs. Public narrative:
 <https://yoosung.dev/ko/projects/pcsp/>.
 
-## UE 5.9 scaling baseline (2026-12-25)
+## UE 5.9 scaling baseline (2026-12-27, current)
+
+Quote this one. It repeats the 2026-12-25 matrix below with a build that also
+logs unclamped frame times (`wall_ms`), so p95 and p99 are real values, not a
+400 ms lower bound. Tracked in
+[`scaling_ue59_uncapped_20261227/`](../../../../research/results/ue_sessions/scaling_ue59_uncapped_20261227/).
+Commit `62958f5`, built in a separate worktree; all other conditions are those
+of 2026-12-25. 24 of 24 attempts accepted, background CPU 14 to 20%. Mean ±
+population SD over three seeds; percentiles are over all frames after warm-up,
+averaged over the seeds.
+
+| NPCs | Actor mean ms | Mass mean ms | Ratio | Actor p95 / p99 | Mass p95 / p99 |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 128 | 17.57 ± 0.13 | 5.12 ± 0.03 | 3.4× | 23.1 / 27.8 | 6.5 / 7.9 |
+| 256 | 37.52 ± 0.26 | 5.88 ± 0.02 | 6.4× | 58.5 / 73.3 | 7.8 / 9.5 |
+| 512 | 100.47 ± 0.92 | 7.44 ± 0.04 | 13.5× | 184.8 / 376.0 | 10.9 / 12.8 |
+| 1,024 | 370.66 ± 1.30 | 15.21 ± 0.14 | 24.4× | 525.3 / 568.8 | 22.3 / 25.6 |
+
+### Where the Actor time goes at 1,024 NPCs
+
+About 56% of the gap to Mass is one function, not the Actor representation.
+`UPCSPSocialContextComponent::RefreshSummary` makes every agent iterate over
+every actor in the world (`PCSP_Spatial_SocialRefresh_Legacy`).
+
+| Actor, 1,024 NPCs, seeds 0/1/2 | Mean ms | p50 | p95 | Ratio to Mass |
+| --- | ---: | ---: | ---: | ---: |
+| Default (`pcsp.AsyncSpatialQueries 0`) | 370.66 ± 1.30 | 486.5 | 525.3 | 24.4× |
+| `pcsp.AsyncSpatialQueries 1` | 172.89 ± 0.27 | 160.0 | 193.8 | 11.4× |
+
+- Same binary, map and seeds; only that CVar differs. Tracked in
+  [`scaling_ue59_async_spatial_20261227/`](../../../../research/results/ue_sessions/scaling_ue59_async_spatial_20261227/).
+  The CVar also replaces the neighbour scan in the observation build and moves
+  work to worker threads. The default runs were made up to 70 minutes earlier,
+  not interleaved with these.
+- Whether NPC behaviour is the same with the CVar on was not checked, so the
+  default stays off.
+- With the scan gone, Actor is still 11.4× Mass. The remaining frame is mostly
+  animation, Control Rig and character movement of 1,024 skeletal characters.
+
+### Unreal Insights captures
+
+[`insights_ue59_20261227/`](../../../../research/results/ue_sessions/insights_ue59_20261227/):
+overview and four single frames per path, timer statistics and `manifest.json`
+(commands, trace SHA-256). 1,024 NPCs, seed 0, one run per path. The `.utrace`
+files are local only. Tracing adds overhead: use these for shares, not for
+milliseconds.
+
+- [`actor_1024_frame4.png`](../../../../research/results/ue_sessions/insights_ue59_20261227/actor_1024_frame4.png):
+  a frame with the scan, 517 ms, of which 378.5 ms (73%) is the scan.
+- [`actor_1024_frame1.png`](../../../../research/results/ue_sessions/insights_ue59_20261227/actor_1024_frame1.png):
+  a frame without it, 154 ms.
+- Over the whole Actor recording, start-up included, the scan is 34.7 s of
+  60.3 s game-thread time (57.5%), policy inference 0.08 s.
+- Mass averages 14.5 ms per frame: `PCSPMassSpawner` (instance updates) 4.0 ms,
+  `PCSP_Mass_Execute` 2.4 ms, of which policy inference 0.3 ms.
+
+Memory per NPC was not measured.
+
+## First UE 5.9 baseline (2026-12-25, superseded)
 
 Tracked in [`scaling_ue59_20261225/`](../../../../research/results/ue_sessions/scaling_ue59_20261225/):
 `per_run.csv`, `summary.csv`, `environment.json` (engine, GPU and driver, module

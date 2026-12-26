@@ -129,7 +129,7 @@ def environment(engine, args):
         "measured_inputs_match_commit": INPUTS,
         "other_uncommitted_paths": len(text(["git", "status", "--porcelain"]).splitlines()),
         "map": MAP, "resolution": f"{args.width}x{args.height}", "window": "visible",
-        "camera": "default player start view, not moved", "cvars": CVARS,
+        "camera": "default player start view, not moved", "cvars": args.cvars,
         "duration_s": args.seconds, "warmup_s": 5, "max_background_pct": args.max_background,
         "max_background_during_pct": args.max_background_during,
     }
@@ -187,7 +187,7 @@ def run_case(engine, args, path, count, seed):
                f"-ResX={args.width}", f"-ResY={args.height}", "-Unattended", "-NoSplash", "-NoSound",
                f"-PCSP_AgentCount={actors}", f"-PCSP_MassEntityCount={mass}",
                f"-PCSP_SpawnSeed={seed}", f"-PCSP_RunDurationSeconds={args.seconds}",
-               f"-ExecCmds={CVARS}"]
+               f"-ExecCmds={args.cvars}"]
     entry = {"path": path, "npcs": count, "seed": seed, "command": command}
     deadline = time.time() + args.wait
     waiting = False
@@ -293,7 +293,9 @@ def main():
     parser.add_argument("--wait", type=float, default=60, help="Seconds to wait for the machine to become idle")
     parser.add_argument("--grace", type=float, default=120, help="Watchdog seconds beyond --seconds")
     parser.add_argument("--resume", action="store_true")
+    parser.add_argument("--extra-cvars", help="Appended to CVARS, e.g. 'pcsp.AsyncSpatialQueries 1'")
     args = parser.parse_args()
+    args.cvars = f"{CVARS}, {args.extra_cvars}" if args.extra_cvars else CVARS
 
     out = args.out.resolve()
     manifest_path = out / "manifest.json"
