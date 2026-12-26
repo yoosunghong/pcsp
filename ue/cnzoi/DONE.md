@@ -2,6 +2,57 @@
 
 Use this file to record completed UE5 work, important implementation decisions, generated artifact paths, failed attempts, and follow-up requirements.
 
+## 2026-12-26 - Golden-hour promenade on the Visual map
+
+- Integrated the promenade with the Canal cast and atmosphere from
+  `3f984b3`. Rebuilt the eight overlapping material graphs and set the
+  editor collection defaults to the saved sun direction and sunset grade.
+  Play still starts on Day. Press T twice for Sunset. The runtime rig
+  retains depth-tested precipitation, snow cover and the other light presets.
+  The promenade previews below predate the integration.
+- The merged UE 5.9 editor build, three pipeline tests, cast and map checks
+  passed. The 1,024-person weather study verified eight captures, street
+  movement and a return to follow mode. See `Saved/verifyMerged.log`,
+  `Saved/Logs/CanalGame.log` and `Saved/Canal/ClearSunset.png`.
+- Rebuilt the 12 residential and shop meshes with lined curved awnings,
+  scalloped hems, timber trim and gilded projecting signs. Added tableware,
+  slatted seating, flowers, finer foliage silhouettes and fallen leaves.
+  The saved Victoria kit now contains 38 static meshes. Eight tea carts and
+  12 separate posts have obstacle bounds. Six festoons and six aerostats
+  have no collision. The playable blocks, rooftop start and policy contract
+  are unchanged.
+- The sun is 9.5 degrees above the eastern boulevard. The light, canal and
+  façade shaders share one direction. Reworked fog, skylight, lamps, colour
+  grading and stone relief. Some water stays in low spots between showers.
+  The first rendered pass had a pale specular highlight and coarse leaf
+  cards. Added warm highlight grading and a multi-leaf mask.
+- Initial sandboxed inspection stalled during engine startup. Repeated
+  with the installed UE 5.9 commandlet. A fresh load of the saved map
+  passed `tools/verify_victorian_city.py` with zero errors or warnings.
+  `Saved/victoria-audit.json` records 559 obstacle footprints, 118 zones,
+  1,704 interaction slots and zero violations of the 105 cm clearance.
+  See `Saved/verifyWest.txt` and [the editing guide](docs/guides/victorian-city.md).
+- Offscreen 1920 × 1080 previews in `Saved/Promenade*.png` and
+  `docs/guides/victorian-*.png` show the market, arcade, canal and roofs.
+  These editor captures omit the crowd and precede the last moves of a
+  distant festoon and a western cart. The script includes the same market
+  framing in rain.
+- Rendered 12 s movement checks with 1,024 Mass entities and seed 17.
+  In `Saved/PCSP/Logs/20261226_025337`, one sampled centre crossed a cart
+  footprint. Moved three carts closer to the kerb. The next session
+  (`20261226_025714`) had no sampled centres inside carts but one inside
+  a post. Shifted that span from X = 66600 to X = 66200 based on both runs.
+  Session `20261226_025930` showed a stationary agent inside the western
+  cart on two samples. Moved it to (36000, -1310), clear of the sampled
+  routes from all three sessions. This only checks sampled positions and
+  does not guarantee continuous clearance or separation between agents.
+- Final rendered run `Saved/PCSP/Logs/20261226_030146` completed with
+  1,024 of 1,024 moving over 1 m, 392 arrivals and one failed route attempt.
+  No sampled centre fell inside a new cart or post in 11 snapshots.
+  The closest centre came within 57 cm of a post. Agent collision remains
+  off, with 1,575 overlapping pair samples. Longer runs and crowd
+  separation remain open. No packaged-build performance claim.
+
 ## 2026-12-26 - Victoria weather and lighting
 
 - Added a local `ACanalWeather` rig for the Visual map. Sun direction,

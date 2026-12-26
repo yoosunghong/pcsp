@@ -150,7 +150,8 @@ void ACanalWeather::UpdateSky(float Rain, float Snow)
     const float M = Weights.X, S = Weights.Y, N = Weights.Z;
     const float D = FMath::Max(0.f,1-M-S-N);
     const float Cloud = .67f*Rain + .89f*Snow;
-    const FRotator Angle(-32*D-14*M-6*S-37*N, 145*D+63*M+225*S+302*N, 0);
+    // Sunset follows the saved east boulevard light in build_victorian_city.py.
+    const FRotator Angle(-32*D-14*M-9.5*S-37*N, 145*D+63*M+177*S+302*N, 0);
     const FVector Direction = -Angle.Vector();
     Sky->SetVectorParameterValue(TEXT("ToSun"), FLinearColor(Direction.X,Direction.Y,Direction.Z,1));
     Sky->SetScalarParameterValue(TEXT("Morning"), M);
@@ -159,25 +160,25 @@ void ACanalWeather::UpdateSky(float Rain, float Snow)
     if (Sun.IsValid())
     {
         const FLinearColor Tint = FLinearColor(1,.85f,.69f)*D + FLinearColor(1,.69f,.42f)*M
-            + FLinearColor(1,.354f,.119f)*S + FLinearColor(.34f,.56f,1)*N;
+            + FLinearColor::FromSRGBColor(FColor(255,207,151))*S + FLinearColor(.34f,.56f,1)*N;
         Sun->SetWorldRotation(Angle);
-        Sun->SetIntensity((9.2f*D+7.7f*M+8.2f*S+1.08f*N)*(1-.74f*Cloud));
+        Sun->SetIntensity((9.2f*D+7.7f*M+18.f*S+1.08f*N)*(1-.74f*Cloud));
         Sun->SetLightColor(FMath::Lerp(Tint,FLinearColor(.79f,.87f,1),Cloud*(.7f-.46f*N)));
-        Sun->SetLightSourceAngle(1.08f+M*.83f+S*1.16f+Cloud*5.7f);
+        Sun->SetLightSourceAngle(1.08f+M*.83f+S*1.07f+Cloud*5.7f);
     }
     if (Fill.IsValid())
     {
-        Fill->SetIntensity((1.42f*D+1.70f*M+1.26f*S+.85f*N)*(1+.42f*Snow));
-        Fill->SetLightColor(FLinearColor(1-.17f*M-.14f*S-.35f*N,1-.07f*M-.18f*S-.21f*N,1));
+        Fill->SetIntensity((1.42f*D+1.70f*M+1.18f*S+.85f*N)*(1+.42f*Snow));
+        Fill->SetLightColor(FLinearColor(1-.17f*M-.35f*N,1-.07f*M-.21f*N,1));
     }
     if (Fog.IsValid())
     {
-        Fog->SetFogDensity(.032f+.023f*M+.012f*S+.008f*N+.035f*Rain+.075f*Snow);
-        Fog->SetStartDistance(2200.f-1100.f*M-1430.f*Cloud);
-        Fog->SetVolumetricFogExtinctionScale(.58f+.39f*M+.56f*Cloud);
-        Fog->SetVolumetricFogScatteringDistribution(.43f+.21f*S-.22f*Snow);
+        Fog->SetFogDensity(.032f+.023f*M+.006f*S+.008f*N+.035f*Rain+.075f*Snow);
+        Fog->SetStartDistance(FMath::Max(0.f,2200.f-1100.f*M-1300.f*S-1430.f*Cloud));
+        Fog->SetVolumetricFogExtinctionScale(.58f+.39f*M+.14f*S+.56f*Cloud);
+        Fog->SetVolumetricFogScatteringDistribution(.43f+.25f*S-.22f*Snow);
         Fog->SetFogInscatteringColor(FLinearColor(.51f,.65f,.84f)*D+FLinearColor(.67f,.73f,.82f)*M
-            +FLinearColor(.96f,.49f,.31f)*S+FLinearColor(.09f,.154f,.279f)*N);
+            +FLinearColor(.66f,.48f,.55f)*S+FLinearColor(.09f,.154f,.279f)*N);
     }
     LampPower = 10*M+62*S+108*N+Cloud*(16+32*N);
 }

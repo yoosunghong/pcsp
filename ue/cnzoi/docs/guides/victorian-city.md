@@ -1,16 +1,19 @@
 # Victorian canal district
 
-![Rooftops looking toward the astronomical tower in UE 5.9](victorian-city.png)
+![Golden light across the tea carts and wet setts of the east boulevard](victorian-market.png)
 
 Open `/Game/PCSP/Maps/Map_PCSPDistrict_Portfolio_Visual` in UE 5.9 and start Play to see the rooftop view. Allow shader and distance field compilation to finish on the first launch. The scene uses World Partition external actors. Keep the matching files in `Content/__ExternalActors__` and `Content/__ExternalObjects__` together with `Content/PCSP/Victoria`.
 
-[Arcade detail](victorian-arcade.png) · [Dry canal](victorian-bank.png) · [Same view in rain](victorian-rain.png)
+[Boulevard in rain](victorian-market-rain.png) · [Rooftop start](victorian-city.png) · [Arcade detail](victorian-arcade.png) · [Canal](victorian-bank.png) · [Canal in rain](victorian-rain.png)
+
+To frame the street view above, set the editor camera to XYZ (49030, 940, 164), yaw 5° and pitch 3°. The capture script includes this view as `Market` and `RainMarket`.
 
 ## Art controls
 
 - Edit the profiles, facade modules, window surrounds, roof details, tree crowns and ironwork in `tools/victorian_geometry.py`. Dimensions are in centimetres.
-- Edit the palette choices, storey counts and placement in `tools/build_victorian_city.py`. Additional storefront locations are in `tools/victorian_lots.py`. The editor bakes 34 static meshes, nine materials, a weather parameter collection and the map actors. The game loads the saved packages directly.
-- Edit the material graph builders and custom HLSL in `tools/victorian_materials.py`. `M_PaintedStone` reads linear RGB from the mesh and uses the vertex alpha channel to select the surface treatment. Keep the alpha values from `Mesh.face` when modifying the kit. The warm/cool tint bands use the direction toward the sun. The runtime rig sends the light direction to `MPC_Canal.ToSun` for stone and water.
+- Edit the palette choices, storey counts and placement in `tools/build_victorian_city.py`. Additional storefront locations are in `tools/victorian_lots.py`. The editor bakes 38 district meshes, nine district materials, shared parameter collections and the map actors. The game loads the saved packages directly.
+- Edit the material graph builders and custom HLSL in `tools/victorian_materials.py`. `M_PaintedStone` reads linear RGB from the mesh and uses vertex alpha to distinguish masonry, panes, brass, canvas and wood. Keep the alpha values from `Mesh.face` when modifying the kit. `SUN_AZIMUTH` and `SUN_ELEVATION` control the saved light, façade shading and canal highlights together. The audit checks the resulting rotation. In Play, the Sunset preset in ACanalWeather uses the same orientation and updates MPC_Canal.ToSun. Press T twice from Day to see the golden-hour lighting.
+- The promenade runs east along Y = 0. `promenade()` places eight tea carts, six pairs of standards with overhead festoons and six distant balloons. Each foot has its own collision and obstacle bounds. The spans and balloons are visual only. Keep their actor groups separate when moving the booths.
 - `PCSP_City/Victoria/Vista`, `Skyline` and `Backdrop` contain scenery beyond the simulated blocks. Those meshes have collision and shadow casting disabled. Tree trunks and viaduct piers have separate simple collision. The 144 existing surface actors retain the road elevations, crossing widths, canal and bridge decks.
 - The elevated railway and astronomical crown are static exterior scenery. Interaction markers remain available in the editor and are hidden in Game View and Play.
 
@@ -39,7 +42,7 @@ $editor = 'E:/UE/UE_5.9/Engine/Binaries/Win64/UnrealEditor-Cmd.exe'
 & $editor "$PWD/cnzoi.uproject" -unattended -nop4 -nullrhi -run=pythonscript -script="$PWD/tools/verify_victorian_city.py"
 ```
 
-For daylight and rain previews with the saved settings, run the editor capture script. Images are written to `Saved/Final*.png`. The script sets transient weather values in the capture world and restores automatic weather on exit.
+For sunset and wet paving previews with the saved settings, run the editor capture script. Images are written to `Saved/Final*.png`. Falling particles are visible in Play. The script sets transient weather values in the capture world and restores automatic weather on exit.
 
 ```powershell
 & $editor "$PWD/cnzoi.uproject" -RenderOffscreen -unattended -nop4 -nosound -ExecutePythonScript="$PWD/tools/capture_victorian_city.py"

@@ -14,6 +14,12 @@ for a in actors:
     label=a.get_actor_label()
     kind=a.get_class().get_name()
     assert not kind.startswith('KB3D_DPK_') and not label.startswith('City_PCG_'), label
+    if label=='DirectionalLight':
+        rot=a.get_actor_rotation()
+        light=a.get_component_by_class(u.DirectionalLightComponent)
+        assert abs(rot.pitch+9.5)<.01 and abs(rot.yaw-177)<.01,rot
+        assert light.get_editor_property('atmosphere_sun_light')
+        counts['sun']+=1
     if label=='PostProcessVolume':
         effects=a.get_editor_property('settings').weighted_blendables.array
         counts['atmosphere']+=sum(e.get_editor_property('weight')>0 and
@@ -38,8 +44,15 @@ for a in actors:
         assert not a.get_editor_property('is_spatially_loaded'),label
         group=label.split('_')[1]
         counts[group]+=1
-        if group in ('Infill','Market'):
+        if group in ('Infill','Market','Street'):
             assert 'PCSP.City.Obstacle' in map(str,a.get_editor_property('tags')),label
+        if group in ('Garlands','Balloons'):
+            assert 'PCSP.City.Obstacle' not in map(str,a.get_editor_property('tags')),label
+            assert str(comp.get_collision_profile_name())=='NoCollision',label
+            assert comp.static_mesh.get_name()==('SM_Festoon' if group=='Garlands' else 'SM_Aerostat')
+        if group=='Street' and comp.static_mesh.get_name() in ('SM_TeaCart','SM_FestivalPost'):
+            counts[comp.static_mesh.get_name()]+=1
+            assert str(comp.get_collision_profile_name())=='BlockAll',label
         if group=='Steam':
             assert comp.get_material(0).get_name()=='M_Steam',label
         if group=='Garden':
@@ -71,4 +84,6 @@ assert counts['Infill']==29 and counts['Market']==53
 assert counts['Steam']==36 and counts['Backdrop']==1
 assert counts['Stonework']==3 and counts['Standards']==22 and counts['Skyline']==28
 assert counts['Garden']==268 and counts['Viaduct']==29 and counts['Vista']==181
+assert counts['sun']==1 and counts['Garlands']==counts['Balloons']==6
+assert counts['SM_FestivalPost']==12 and counts['SM_TeaCart']==8
 assert not blocked,blocked[:3]

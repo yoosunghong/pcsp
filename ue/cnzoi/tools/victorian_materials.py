@@ -1,4 +1,5 @@
 """Victoria's shared weather, hand-painted surface treatments and depth contours."""
+from math import cos, radians, sin
 import unreal as u
 
 ROOT = '/Game/PCSP/Victoria'
@@ -6,6 +7,11 @@ edit = u.MaterialEditingLibrary
 lib = u.EditorAssetLibrary
 tools = u.AssetToolsHelpers.get_asset_tools()
 mp = u.MaterialProperty
+
+# World direction towards the disc, also used by the saved directional light.
+SUN_ELEVATION, SUN_AZIMUTH = 9.5, -3.
+elevation, azimuth = map(radians, (SUN_ELEVATION, SUN_AZIMUTH))
+SUN = u.LinearColor(cos(azimuth)*cos(elevation),sin(azimuth)*cos(elevation),sin(elevation),1.)
 
 # Material collection override -1 runs a passing shower, 0..1 fixes rain intensity.
 WEATHER = """
@@ -100,6 +106,12 @@ if(type==1 || type==2) {
     float glint=1.-smoothstep(.02,.072,abs(frac(st.x*.002+st.y*.0024+ray.x*.34)-.52));
     c=lerp(room,reflection,.21+.52*rim)+.075*glint;
     c*=lerp(.46,1.,ledge);
+} else if(type==7) {
+    float weave=sin(st.x*3.1)*sin(st.y*3.6)*.05*fadeDist;
+    c*=.97+.16*patina+weave;
+} else if(type==8) {
+    float grainLine=brush.noise(float2(st.x*.032,st.y*.83+patina*12.));
+    c*=.67+.58*grainLine+.19*patina;
 } else {
     c*=.83+.24*patina+.075*grain*fadeDist;
 }
@@ -118,21 +130,25 @@ float type=round(Finish*10.);
 float rim=pow(1.-saturate(dot(N,V)),4.);
 if(type==4) {
     float curtain=lerp(.58,1.1,smoothstep(.0,.34,Tex.x*(1.-Tex.x)*1.33));
-    return Paint.rgb*(Paint.b>.78?18.:(.75+.76*rain+1.52*Night+.73*Sunset+.51*Snow)*curtain*(.88+.12*sin(Tex.x*54.)));
+    float window=(.75+.76*rain+1.52*Night+.53*Sunset+.51*Snow)*curtain*(.88+.12*sin(Tex.x*54.));
+    return Paint.rgb*(Paint.b>.78?18.:(Paint.g>.51?4.6:window));
 }
 float3 frost=float3(.034,.05,.067)*Snow*Night*smoothstep(.32,.84,N.z);
 return frost+Paint.rgb*(.059+.12*rim)*(1.-Night*.47)+(type==3 ? float3(.022,.048,.088)*(.20+rim) : 0.);
 """
 ROUGH=WEATHER+"""
 float type=round(Finish*10.);
-float rough=type==3 ? .135 : type==6 ? .29 : type==2 ? .59-.34*wet : .79-.12*wet;
+float rough=type==3 ? .135 : type==6 ? .24 : type==8 ? .36 : type==2 ? .59-.34*wet : .79-.12*wet;
 return lerp(rough,.84,Snow*smoothstep(.32,.83,Parameters.TangentToWorld[2].z));
 """
 PAVING=WEATHER+NOISE+BASIS+"""
 float2 tile=float2(TILES);
 """ + JOINTS + """
-float footprint=brush.fbm(st*.0027+12.);
-float pool=smoothstep(.52,.66,footprint+.21*wet)*wet;
+// Residual water in depressions. Keep raised cobbles and vertical kerbs dry.
+float footprint=brush.fbm(st*float2(.0031,.0054)+12.);
+float basin=footprint+.12*(patina-.5)+.042*(grain-.5)-.062*(id-.5)*detail;
+float pool=smoothstep(.594,.643,basin+.18*wet)*saturate(ng.z);
+float polish=saturate(.27+footprint*.51+wet*.27-.36*(id-.5)*detail);
 // Wind-scoured patches, compressed snow in tram lanes and exposed steel.
 float drift=brush.fbm(st*float2(.0031,.0083)+patina*.61);
 float powder=.61*drift+.29*patina+.10*grain-.065*joint;
@@ -156,11 +172,12 @@ ice*=.905+.16*drift+.068*grain-.048*joint;
 return lerp(c*(1.-.32*slush),ice,blanket);
 """
 PAVE_COLOR="""
-float3 c=float3(TINT)*block*(1.-.53*joint);
+float hue=(brush.hash(floor(q)+7.)-.5)*detail;
+float3 c=float3(TINT)*block*(1.-.69*joint);
+c*=1.+float3(.47,.21,-.06)*hue;
 float edgeLight=detail*(1.-smoothstep(1.,3.4,seam))*step(.5,frac(q.y));
-c*=.8+patina*.32+.13*edgeLight;
-c=lerp(c,c*float3(.43,.51,.63),pool);
-c*=1.-.13*wet;
+c*=.72+patina*.44+.19*edgeLight;
+c*=lerp(1.,float3(.42,.47,.56),pool)*(1.-.24*wet);
 """
 ROAD="""
 // Paired inlaid tram rails and a dressed stone border on the three boulevards.
@@ -191,7 +208,9 @@ float age=frac(T*1.48+brush.hash(cell+21.));
 float ring=sin((radius-age*.25)*115.)*exp(-abs(radius-age*.25)*43.)*(1.-age)*rain;
 """
 PAVE_NORMAL=RIPPLE+"""
-float height=lerp(1.34*smoothstep(.1,3.,seam)+grain*.18+id*.31,ring*.42,pool)*detail;
+float crown=1.-dot(frac(q)-.5,frac(q)-.5);
+float height=lerp(.78*smoothstep(.08,2.4,seam)+grain*.12+id*.38+crown*.68,
+                  ring*.38+.034*grain,pool)*detail;
 height=lerp(height,drift*2.9+grain*.14*detail,blanket);
 """ + RELIEF
 FLOW=WEATHER+NOISE+BASIS+RIPPLE+"""
@@ -219,14 +238,19 @@ float height=5.*swell+1.72*wave+riffle*3.4+ring*.76;
 LEAVES=WEATHER+"""
 float2 uv=Tex*2.-1.;
 float leaf=step(.46,Finish);
+// A terminal leaf and three swept pairs per twig, cut from one wind-weighted card.
 float across=abs(uv.x);
-float along=uv.y;
-float vein=abs(frac(along*3.2-1.86*across)-.5);
-float outline=1.-along*along-across*(.82+.28*across)+.10*sin(along*43.+uv.x*3.);
+float along=Tex.y;
+float row=along-.20*across+.025*uv.x;
+float axis=frac(row*4.)*2.-1.;
+float blade=1.-axis*axis*1.48-pow(abs(across-.48)*1.94,1.46);
+float tip=1.-pow(abs(along-.82)*5.4,2.)-across*2.6;
+float outline=max(.034-across,max(tip,min(blade,min(row,.75-row)*20.)));
+float vein=1.-abs(axis);
 """
 LEAF_COLOR=LEAVES+"""
-float veinLight=smoothstep(.46,.499,vein)*.19+.16*(1.-smoothstep(.02,.055,across));
-float scatter=.8+.32*smoothstep(.2,.83,Tex.y)+veinLight;
+float veinLight=smoothstep(.86,.99,vein)*.21;
+float scatter=.71+.42*smoothstep(.2,.83,Tex.y)+veinLight+.28*axis;
 float3 base=Paint.rgb*lerp(.79+.12*sin(P.z*.076+P.x*.22),scatter,leaf)*(1.-.18*rain);
 float branch=.31*sin(P.x*.025+P.y*.007)+.24*cos(P.z*.021-P.y*.013);
 float top=smoothstep(-.07,.85,N.z+.19*leaf+branch+.32*Tex.y);
@@ -264,6 +288,7 @@ col*=1.-.028*obscured;
 col=lerp(col,col*float3(.34,.37,.45),ink*.14);
 // Scattering and colour response only. Droplets and snow have their own depth-tested pass.
 float sky=smoothstep(96000.,165000.,z);
+float3 ungraded=col;
 float clouds=saturate(.66*rain+.92*Snow);
 float depthKm=min(z*.00001,1.);
 float mist=1.-exp(-depthKm*(1.46+1.66*Morning+2.2*rain+5.8*Snow));
@@ -281,6 +306,29 @@ col=lerp(col,col*float3(1.045,.955,.89)+float3(.07,.024,.039)*mist,Sunset);
 col=lerp(col,col*float3(.795,.879,.96)+float3(.011,.018,.034),Night*(1.-lamps*.87));
 col=lerp(col,L*float3(.96,1.,1.06),clouds*.32*(1.-lamps));
 col=lerp(col,veil,lerp(.55*mist,.1+.52*clouds,sky)*(1.-.73*lamps));
+// Fade to the warm boulevard grade at clear sunset. Keep the live snow and rain response.
+float golden=Sunset*(1.-saturate(rain+Snow));
+if(golden>0.) {
+    float3 graded=col;
+    col=ungraded;
+    float haze=smoothstep(.42,.91,col.b)*smoothstep(.23,.76,col.r);
+    float aerial=smoothstep(2800.,53000.,z);
+    float cloudMask=smoothstep(.38,.82,col.r);
+    float3 blueSky=col*float3(1.12,.92,1.04)+float3(.106,.051,.096);
+    float3 sunlit=col*float3(1.19,.98,.92)+float3(.086,.057,.055);
+    col=lerp(col,lerp(blueSky,sunlit,cloudMask),sky);
+    float3 amberVeil=lerp(float3(.73,.56,.63),float3(1.,.79,.61),haze);
+    col=lerp(col,amberVeil,.32*smoothstep(7900.,52400.,z)*(1.-sky));
+    col+=float3(.066,.032,.024)*aerial;
+    col+=float3(.03,.016,.042)*(1.-smoothstep(.08,.61,col.g));
+    // Amber specular shoulder and warm reflected light in the blue stone shadows.
+    float value=dot(col,float3(.25,.62,.13));
+    float warm=(1.-.76*sky);
+    col*=lerp(1.,float3(1.14,1.015,.93),warm);
+    col+=warm*float3(.13,.010,-.082)*smoothstep(.28,.88,value);
+    col+=warm*float3(.036,.012,.003)*(1.-smoothstep(.08,.48,value));
+    col=lerp(graded,col,golden);
+}
 return saturate(col);
 """
 
@@ -294,15 +342,24 @@ def lighting_collection():
     dirty=False
     for prop,cls,required,default in [
             ('scalar_parameters',u.CollectionScalarParameter,('Snow','Sunset','Night','Morning'),0.),
-            ('vector_parameters',u.CollectionVectorParameter,('ToSun',),u.LinearColor(.71,-.49,.5,1.))]:
+            ('vector_parameters',u.CollectionVectorParameter,('ToSun',),SUN)]:
         params=list(asset.get_editor_property(prop))
         existing={str(p.get_editor_property('parameter_name')) for p in params}
+        changed=False
         for key in required:
+            # The saved editor map opens at sunset. ACanalWeather takes over in Play.
+            value=1. if key=='Sunset' else default
             if key not in existing:
                 param=cls()
-                param.set_editor_properties(dict(parameter_name=key,default_value=default))
+                param.set_editor_properties(dict(parameter_name=key,default_value=value))
                 params.append(param)
-        if len(params)>len(existing):
+                changed=True
+            elif key in ('ToSun','Sunset'):
+                param=next(p for p in params if str(p.get_editor_property('parameter_name'))==key)
+                if param.get_editor_property('default_value')!=value:
+                    param.set_editor_property('default_value',value)
+                    changed=True
+        if changed:
             asset.set_editor_property(prop,params)
             dirty=True
     if dirty:
@@ -447,12 +504,12 @@ def make_materials(rebuild_steam=True):
           'House':material('M_PaintedStone',weather,FACADE,FACADE_NORMAL,ROUGH,EMISSION,'house'),
           'Air':material('M_VictoriaAtmosphere',weather,glow=AIR,kind='air'),
           'Tree':material('M_Linden',weather,LEAF_COLOR,rough=WEATHER+'return .69-rain*.3;',
-                          glow='return Paint.rgb*(.06+.18*step(.46,Finish))*(1.-.93*Snow);',kind='tree'),
+                          glow=WEATHER+'return Paint.rgb*(.06+(.19+.19*(1.-rain)*Tex.y)*step(.46,Finish))*(1.-.93*Snow);',kind='tree'),
           'Water':material('M_Canal',weather,CANAL,CANAL_NORMAL,WEATHER+'return .115+.13*rain;')}
-    for key,tile,tint in [('Road','39,24','.185,.165,.156'),('Walk','106,67','.45,.376,.309'),
-                          ('Court','71,71','.36,.335,.314'),('Trim','110,46','.65,.54,.405')]:
+    for key,tile,tint in [('Road','38,21','.283,.169,.114'),('Walk','78,43','.45,.346,.285'),
+                          ('Court','52,30','.37,.25,.195'),('Trim','110,46','.65,.54,.405')]:
         defs=PAVING.replace('TILES',tile).replace('TRACK_MASK',TRACK_MASK if key=='Road' else '')
         code=defs+PAVE_COLOR.replace('TINT',tint)+{'Road':ROAD,'Court':COURT}.get(key,'')+SNOW_PAVING
-        mats[key]=material('M_'+key,weather,code,defs+PAVE_NORMAL,defs+'return lerp(lerp(.78,.16,pool),.87,blanket);',
+        mats[key]=material('M_'+key,weather,code,defs+PAVE_NORMAL,defs+'return lerp(lerp(.71-.45*polish+.13*joint,.105+.042*grain,pool),.87,blanket);',
                            defs+'return float3(.057,.073,.094)*Night*blanket;')
     return mats
