@@ -15,6 +15,18 @@ Start Play in `Map_PCSPDistrict_Portfolio_Visual`. The rooftop observer and the 
 
 The time and weather controls work independently. The sun, sky fill, fog and nearby lamps fade between settings. Snow settles visually on upward-facing surfaces, leaving wet patches along the rails. The cover follows the preset and clears when the snow ends. Automatic weather retains the 240-second shower loop. Day plus Auto restores the default look.
 
+## Street HUD and sound
+
+The top ribbon shows the live population and policy. Click the time and weather pills to cycle their presets. Return switches to the observer. The compass in the lower left tracks your position on a north-up schematic of the canal, roads and bridges. The gold pointer follows the player. The map uses Victoria's world coordinates and needs updating if the district moves.
+
+The game uses the nine saved Sound Waves under `Content/PCSP/Canal/Audio`. No API connection or key is needed for play. Rain follows the same intensity as the precipitation shader. The market murmur follows the nearby crowd, with a 5 Hz update using cached Mass positions. Each grounded stride selects a walking or running shoe sample and a separate cloth swish. Takeoff and landing replace footfalls in the air.
+
+### Optional sound authoring
+
+The [ElevenLabs sound-effects skill](https://github.com/elevenlabs/skills/tree/main/sound-effects) supplies the generation parameters. Running `python tools/generate_canal_audio.py` with `ELEVENLABS_API_KEY` in the process environment spends credits for missing recordings. It skips existing WAVs in `Saved/Canal/Audio`. Generated takes can vary. Keep the checked-in Sound Waves for exact playback.
+
+With the recordings present, run `python tools/prepare_canal_audio.py` with NumPy and SciPy, then `python tools/canal_build_mcp.py bake_audio` to import the edited WAVs. Run `verify_cast` to check the saved assets and loop flags.
+
 ## Cast
 
 ![Citizen A, player and Citizen B in the Blender preview](canal-cast.png)
@@ -50,16 +62,18 @@ command = "python"
 args = ["E:/Github/pcsp-third-person/ue/cnzoi/tools/canal_build_mcp.py"]
 ```
 
-Call `ue_build_pipeline` with an `operation` of `build_editor`, `bake_cast`, `bake_weather` or `verify_cast`. Poll `status` on the same session for process ID, state, log path, tail and exit code. Each server tracks one child at a time. The one-argument CLI exercises the same initialization, tool discovery and calls over stdio and waits for completion. It works without an editor listening on port 8000.
+Call `ue_build_pipeline` with an `operation` of `build_editor`, `bake_cast`, `bake_audio`, `bake_weather` or `verify_cast`. Poll `status` on the same session for process ID, state, log path, tail and exit code. Each server tracks one child at a time. The one-argument CLI exercises the same initialization, tool discovery and calls over stdio and waits for completion. It works without an editor listening on port 8000.
 
 For weather changes alone, skip Blender and `bake_cast`. Run `python tools/canal_build_mcp.py bake_weather` and then `verify_cast`. The weather bake replaces the generated materials, parameter collection and precipitation field without touching map actors or character assets.
 
 ### Game smoke
 
 ```powershell
-& 'E:/UE/UE_5.9/Engine/Binaries/Win64/UnrealEditor-Cmd.exe' "$PWD/cnzoi.uproject" -game -RenderOffscreen -unattended -nosound -nop4 -ResX=1280 -ResY=720 -windowed -PCSP_CanalSmoke -abslog="$PWD/Saved/Logs/CanalGame.log"
+& 'E:/UE/UE_5.9/Engine/Binaries/Win64/UnrealEditor-Cmd.exe' "$PWD/cnzoi.uproject" -game -RenderOffscreen -unattended -AudioMixer -DeterministicAudio -PCSP_AudioSmoke -nop4 -ResX=1280 -ResY=720 -windowed -PCSP_CanalSmoke -abslog="$PWD/Saved/Logs/CanalGame.log"
 python tools/check_canal_smoke.py
 ```
+
+The offline audio test writes `Saved/BouncedWavFiles/CanalMix.wav`. The checker rejects missing events, mid-air footsteps, a stale recording, silence and clipping. For a graphics-only pass, replace `-AudioMixer -DeterministicAudio -PCSP_AudioSmoke` with `-nosound`.
 
 Inspect `Saved/Canal/Frame1.png`, `Frame3.png`, `Jump.png`, `Frame5.png`, `Backstep.png`, `Frame7.png` and the `CanalSmoke` log entries for the morning observer, walking and jumping in sunset rain, night snow, walking toward the camera and restored citizen follow view. The checker also verifies sprint speed, airborne and grounded states, and the directions of A, D and S relative to the camera.
 

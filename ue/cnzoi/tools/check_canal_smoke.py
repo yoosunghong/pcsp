@@ -1,5 +1,7 @@
 """Check a completed 1,024-person -PCSP_CanalSmoke run in the Visual map."""
+import array
 import re
+import wave
 from pathlib import Path
 import sys
 
@@ -30,6 +32,25 @@ for key in "ADS":
         raise SystemExit(f"Incorrect camera-relative direction for {key}")
 if not re.search(r"Victoria sky: sun=1 fill=1 fog=1 fixtures=[1-9]\d* field=1", text):
     raise SystemExit("Missing Victoria lighting, lamps or precipitation mesh")
+if "PCSP_AudioSmoke" in text:
+    for event in ("bed=SW_Rain", "bed=SW_Crowd", "cue=Walk", "cue=Run", "cue=Cloth", "cue=Jump", "cue=Land"):
+        if "CanalAudio " + event not in text:
+            raise SystemExit("Missing audio event " + event)
+    jump = text.index("CanalAudio cue=Jump")
+    landing = text.index("CanalAudio cue=Land", jump)
+    if re.search(r"CanalAudio cue=(Walk|Run|Cloth)", text[jump:landing]):
+        raise SystemExit("Footstep fired in mid-air")
+    mix = saved/"BouncedWavFiles/CanalMix.wav"
+    if mix.stat().st_mtime < (saved/"Canal/Jump.png").stat().st_mtime:
+        raise SystemExit("Stale mix")
+    with wave.open(str(mix)) as wav:
+        if wav.getsampwidth() != 2 or wav.getnframes() < 6 * wav.getframerate():
+            raise SystemExit("Expected at least six seconds of PCM16 mixer output")
+        samples = array.array("h", wav.readframes(wav.getnframes()))
+    peak = max(map(abs, samples)) / 32768
+    if not .01 < peak < .999:
+        raise SystemExit(f"Quiet or clipped mixer output, peak={peak:.3f}")
+    print(f"PASS | Canal mixer peak={peak:.3f}, rain, crowd, footsteps, clothing, jump and landing")
 # Pair each screenshot with its last applied preset, including the return to Auto.
 expected = [("Frame1", 1, 1), ("Frame3", 2, 2), ("Jump", 2, 2), ("Frame5", 3, 3), ("Backstep", 3, 3)]
 study = "PCSP_WeatherStudy" in text

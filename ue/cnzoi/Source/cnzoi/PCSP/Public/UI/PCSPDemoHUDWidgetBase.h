@@ -142,6 +142,8 @@ protected:
 	UFUNCTION() void CycleRain();
 	UFUNCTION() void ToggleStreetView();
 	void RefreshPortfolioView();
+	int32 PaintCanal(const FGeometry& Geometry, FSlateWindowElementList& Elements, int32 Layer) const;
+	UPROPERTY(Transient) TObjectPtr<UButton> CanalControls[3];
 	int32 PaintAnalytics(const FGeometry& Geometry, FSlateWindowElementList& Elements, int32 Layer) const;
 	void ApplyDefaultPresentation();
 	void RebuildDistributionPanel(UPanelWidget* Panel,

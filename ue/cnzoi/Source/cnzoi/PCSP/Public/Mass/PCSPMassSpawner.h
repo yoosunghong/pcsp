@@ -61,6 +61,7 @@ public:
 	int32 GetSpawnedEntityCount() const { return SpawnedEntities.Num(); }
 	float GetRepresentationScale() const { return FMath::Max(0.1f, RepresentationScale); }
 	void GetAllAgentSnapshots(TArray<FPCSPMassAgentSnapshot>& OutSnapshots) const;
+	float GetCrowdPresence(const FVector& Listener) const;
 	bool FindNearestAgent(const FVector& Origin, int32& OutStableIndex, float& OutDistanceSq) const;
 
 	/**

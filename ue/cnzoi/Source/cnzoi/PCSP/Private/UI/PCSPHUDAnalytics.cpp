@@ -31,37 +31,10 @@ int32 UPCSPDemoHUDWidgetBase::PaintAnalytics(const FGeometry& Geometry,
 			Value, Font, ESlateDrawEffect::None, Color);
 	};
 	const FLinearColor Brass(1.f,.73f,.32f);
-	auto Compass = [&](float R, float Angle)
+	if (DemoController && !bShowDetails && !bShowPerformance)
 	{
-		TArray<FVector2D> Points;
-		for (int32 I=0; I<=8; ++I)
-		{
-			const float A = Angle+I*PI*.25f;
-			Points.Add((FVector2D(44,33)+FVector2D(FMath::Cos(A),FMath::Sin(A))*(I%2 ? R*.34f : R))/DPI);
-		}
-		FSlateDrawElement::MakeLines(Elements,Layer+2,Geometry.ToPaintGeometry(),Points,ESlateDrawEffect::None,Brass,true,1.25f/DPI);
-	};
-	Compass(15,0);
-	Compass(10,PI*.25f);
-	const float Cell = FMath::Min(139.f, float(Pixels.X) * .175f);
-	for (int32 I = 0; I < 3; ++I)
-	{
-		const float X = Pixels.X - 14.f - (3-I)*Cell + 21.f;
-		TArray<FVector2D> Diamond;
-		for (FVector2D Offset : {FVector2D(0,-13),FVector2D(13,0),FVector2D(0,13),FVector2D(-13,0),FVector2D(0,-13)})
-		{
-			Diamond.Add((FVector2D(X,33)+Offset)/DPI);
-		}
-		FSlateDrawElement::MakeLines(Elements,Layer+2,Geometry.ToPaintGeometry(),Diamond,ESlateDrawEffect::None,Brass,true,1.f/DPI);
-		Text(X-4,25,I==0 ? TEXT("T") : I==1 ? TEXT("Y") : TEXT("V"),Brass,10);
-	}
-	if (!bShowPerformance && !bShowDetails && DemoController && DemoController->InStreet())
-	{
-		const float W = FMath::Min(574.f,float(Pixels.X)-32);
-		Box((Pixels.X-W)/2,Pixels.Y-53,W,33,FLinearColor(.009f,.027f,.042f,.94f));
-		Box((Pixels.X-W)/2,Pixels.Y-53,W,1,Brass);
-		Text((Pixels.X-W)/2+17,Pixels.Y-46,TEXT("WASD  Move     Shift  Run     Space  Jump     RMB / Q E  Orbit     Wheel  Zoom     V  Return"),Brass,11);
-		return Layer+2;
+		Layer = PaintCanal(Geometry, Elements, Layer);
+		if (DemoController->InStreet()) { return Layer; }
 	}
 	if (!bShowPerformance)
 	{

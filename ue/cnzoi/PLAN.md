@@ -38,7 +38,8 @@ Movement is an execution detail, not a policy action. The policy should output s
 
 - Use the [Canal ensemble guide](docs/guides/canal-cast.md) for the walkable
   player and two Mass citizen models, HUD, light presets, precipitation
-  and editor-independent MCP server. These are presentation controls only.
+  and editor-independent MCP server. The street HUD and local sound mix
+  read the display state and leave policy inputs and navigation unchanged.
 - Keep the Victoria lighting rig local to the Visual map. Regenerate the
   shared surface materials and depth-tested precipitation with `bake_weather`.
   Use `-PCSP_CanalSmoke -PCSP_WeatherStudy` to compare the same bridge view

@@ -24,6 +24,7 @@ public class cnzoi : ModuleRules
 			"UMG",
 			"Slate",
 			"SlateCore",
+			"AudioMixer",
 			"NNE",
 			"Json",
 			"JsonUtilities",

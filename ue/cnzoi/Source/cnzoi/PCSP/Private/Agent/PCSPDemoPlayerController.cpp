@@ -1,5 +1,6 @@
 #include "PCSPDemoPlayerController.h"
 #include "CanalWeather.h"
+#include "AudioMixerBlueprintLibrary.h"
 #include "CanalRig.h"
 #include "InputKeyEventArgs.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -107,6 +108,14 @@ void APCSPDemoPlayerController::BeginPlay()
 			}
 			const int32 Step = bStudy && RawStep>=14 ? RawStep-8 : RawStep;
 			if (Step == 0) { CycleTime(); CycleWeather(); }
+			if (FParse::Param(FCommandLine::Get(), TEXT("PCSP_AudioSmoke")))
+			{
+				if (Step == 1) { UAudioMixerBlueprintLibrary::StartRecordingOutput(this, 10.f); }
+				if (Step == 5)
+				{
+					UAudioMixerBlueprintLibrary::StopRecordingOutput(this, EAudioRecordingExportType::WavFile, TEXT("CanalMix"), TEXT(""));
+				}
+			}
 			// Exercise the same input path as a keyboard, including the jump edges.
 			if (Step == 2)
 			{

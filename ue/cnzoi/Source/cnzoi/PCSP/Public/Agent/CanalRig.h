@@ -12,6 +12,8 @@ class UCanalRig : public UPoseableMeshComponent
     GENERATED_BODY()
 public:
     bool Dress(int32 Index);
+    // Contact switches when the swinging leg reaches its forward extreme.
+    int32 PlantedFoot() const { return FMath::Cos(Phase) < 0.f ? 1 : -1; }
     int32 CitizenId() const { return LastId; }
     void Animate(float Dt, float Speed, float YawRate, float Vertical, bool bAir, bool bGesture);
     void Present(const FTransform& Transform, int32 Id, float Speed, bool bGesture, float Dt);

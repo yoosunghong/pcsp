@@ -9,9 +9,9 @@ import time
 ROOT = Path(__file__).resolve().parents[1]
 ENGINE = Path(os.environ.get("CNZOI_UE_ROOT", "E:/UE/UE_5.9")) / "Engine"
 PROJECT = str(ROOT / "cnzoi.uproject")
-OPERATIONS = ["build_editor", "bake_cast", "bake_weather", "verify_cast", "status"]
+OPERATIONS = ["build_editor", "bake_cast", "bake_weather", "bake_audio", "verify_cast", "status"]
 TOOL = dict(name="ue_build_pipeline", description=(
-    "Start a cnzoi Win64 Development editor build, regenerate Canal assets (overwrites "
+    "Start a cnzoi Win64 Development editor build, regenerate Canal artwork or audio (overwrites "
     "generated assets), verify them in a new UE process, or poll status and log tail."),
     inputSchema=dict(type="object", properties={"operation": dict(type="string", enum=OPERATIONS)},
                      required=["operation"], additionalProperties=False))
@@ -22,7 +22,7 @@ def command(op):
         return [str(ENGINE / "Build/BatchFiles/Build.bat"), "cnzoiEditor", "Win64",
                 "Development", "-Project=" + PROJECT, "-WaitMutex", "-NoHotReloadFromIDE",
                 "-NoUBA", "-ForceUnity", "-DisableAdaptiveUnity", "-MaxParallelActions=3"]
-    script = {"bake_cast": "bake_canal.py", "bake_weather": "bake_weather.py",
+    script = {"bake_audio": "bake_canal_audio.py", "bake_cast": "bake_canal.py", "bake_weather": "bake_weather.py",
               "verify_cast": "verify_canal.py"}[op]
     return [str(ENGINE / "Binaries/Win64/UnrealEditor-Cmd.exe"), PROJECT, "-unattended",
             "-nop4", "-nullrhi", "-nosound", "-stdout", "-FullStdOutLogOutput",

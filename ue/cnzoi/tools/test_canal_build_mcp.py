@@ -39,7 +39,7 @@ class BuildServerTests(unittest.TestCase):
 
     def test_worktree(self):
         self.assertIn("-Project="+str(ROOT/"cnzoi.uproject"),command("build_editor"))
-        for op in ("bake_cast","bake_weather","verify_cast"):
+        for op in ("bake_cast","bake_weather","bake_audio","verify_cast"):
             self.assertEqual(command(op)[1],str(ROOT/"cnzoi.uproject"))
             self.assertTrue(Path(command(op)[-1].removeprefix("-script=")).is_file())
 

@@ -16,6 +16,16 @@ public:
     void Select(int32 Time, int32 Weather);
 
 private:
+    void LoadSounds();
+    void UpdateSounds(float Dt);
+    UPROPERTY() TObjectPtr<class UAudioComponent> RainBed;
+    UPROPERTY() TObjectPtr<class UAudioComponent> CrowdBed;
+    UPROPERTY() TMap<FName, TObjectPtr<class USoundWave>> Sounds;
+    FRandomStream FoleyRandom{713};
+    float CrowdGoal = 0, CrowdLevel = 0, CrowdTimer = 0;
+    bool bInAir = false, bWasGrounded = false, bAudioSmoke = false;
+    int32 Foot = 0;
+
     void UpdateSky(float Rain, float Snow);
     void UpdateLamps();
     UPROPERTY() TObjectPtr<class UStaticMeshComponent> Precipitation;

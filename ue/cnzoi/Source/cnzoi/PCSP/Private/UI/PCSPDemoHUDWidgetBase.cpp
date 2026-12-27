@@ -1,4 +1,5 @@
 #include "UI/PCSPDemoHUDWidgetBase.h"
+#include "CanalLayout.h"
 
 #include "Agent/PCSPAgentCharacter.h"
 #include "Agent/PCSPDemoPlayerController.h"
@@ -716,6 +717,9 @@ void UPCSPDemoHUDWidgetBase::RefreshPortfolioView()
 		}
 	};
 	const bool Street = DemoController && DemoController->InStreet();
+	const bool UseCanal = DemoController && !bShowPerformance && !bShowDetails;
+	const FCanalLayout Layout(Pixels);
+	PortfolioStatus->SetRenderOpacity(UseCanal ? 0.f : 1.f);
 	const bool Compact = Pixels.X < 990.f;
 	const float Cell = FMath::Min(139.f, float(Pixels.X) * .175f);
 	const float MastWidth = FMath::Min(468.f, float(Pixels.X) - 3*Cell - 48.f);
@@ -727,14 +731,30 @@ void UPCSPDemoHUDWidgetBase::RefreshPortfolioView()
 	for (UWidget* Widget : PortfolioCanvas->GetAllChildren())
 	{
 		const FName Name = Widget->GetFName();
-		if (Name == TEXT("Masthead")) { Place(Widget, {20,12}, {MastWidth,42}); }
+		if (Name == TEXT("Masthead"))
+		{
+			Widget->SetVisibility(UseCanal ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
+			Place(Widget, {20,12}, {MastWidth,42});
+		}
 		const TCHAR* Controls[] = {TEXT("Clock"),TEXT("Forecast"),TEXT("Street")};
 		for (int32 I=0; I<3; ++I)
 		{
 			if (Name != Controls[I] || !DemoController) { continue; }
-			Place(Widget, {Pixels.X - 14.f - (3-I)*Cell,12}, {Cell-6,42});
+			// Keep UMG's buttons and input bindings underneath the custom Slate art.
 			auto* Button = CastChecked<UButton>(Widget);
+			CanalControls[I] = Button;
+			const bool HiddenBrush = Button->GetStyle().Normal.DrawAs == ESlateBrushDrawType::NoDrawType;
+			if (UseCanal && !HiddenBrush)
+			{
+				FButtonStyle Style = Button->GetStyle();
+				Style.Normal.DrawAs = Style.Hovered.DrawAs = Style.Pressed.DrawAs = ESlateBrushDrawType::NoDrawType;
+				Button->SetStyle(Style);
+			}
+			else if (!UseCanal && HiddenBrush) { StyleCameraButton(*Button); }
+			if (UseCanal) { Place(Widget, Layout.ButtonOrigin(I)*Layout.Scale, Layout.ButtonSize(I)*Layout.Scale); }
+			else { Place(Widget, {Pixels.X - 14.f - (3-I)*Cell,12}, {Cell-6,42}); }
 			auto* Label = CastChecked<UTextBlock>(Button->GetContent());
+			Label->SetRenderOpacity(UseCanal ? 0.f : 1.f);
 			const FString Value = I == 0 ? Times[DemoController->TimePreset] :
 				I == 1 ? Skies[DemoController->WeatherPreset] : Street ? TEXT("Return") : TEXT("Walk");
 			Label->SetText(FText::FromString(Value));

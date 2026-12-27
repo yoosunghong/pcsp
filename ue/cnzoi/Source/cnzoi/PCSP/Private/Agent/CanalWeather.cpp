@@ -1,4 +1,5 @@
 #include "CanalWeather.h"
+#include "Components/AudioComponent.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Components/ExponentialHeightFogComponent.h"
 #include "Components/PointLightComponent.h"
@@ -27,11 +28,20 @@ ACanalWeather::ACanalWeather()
     Precipitation->SetVisibility(false);
     // The vertex shader wraps the field around the view anywhere in the district.
     Precipitation->SetBoundsScale(40.f);
+    RainBed = CreateDefaultSubobject<UAudioComponent>(TEXT("RainBed"));
+    CrowdBed = CreateDefaultSubobject<UAudioComponent>(TEXT("CrowdBed"));
+    for (auto* Bed : {RainBed.Get(), CrowdBed.Get()})
+    {
+        Bed->SetupAttachment(Precipitation);
+        Bed->bAutoActivate = false;
+        Bed->bAllowSpatialization = false;
+    }
 }
 
 void ACanalWeather::BeginPlay()
 {
     Super::BeginPlay();
+    LoadSounds();
     auto Collection = [this](const TCHAR* Path) -> UMaterialParameterCollectionInstance*
     {
         auto* Asset = LoadObject<UMaterialParameterCollection>(nullptr, Path);
@@ -117,6 +127,7 @@ void ACanalWeather::Tick(float Dt)
 {
     Super::Tick(Dt);
     if (!Sky || !WeatherControl) { return; }
+    UpdateSounds(Dt);
     LampAge -= Dt;
     if (!bSettled || Forecast==0)
     {

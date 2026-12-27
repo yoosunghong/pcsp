@@ -21,6 +21,11 @@ for name in ['Player','CitizenA','CitizenB']:
     height=bounds.box_extent.z*2
     assert 160<height<200,(name,height)
     u.log('Canal verified '+name+' height '+str(height))
+for cue in ('Rain','Crowd','WalkL','WalkR','RunL','RunR','Cloth','Jump','Land'):
+    sound=lib.load_asset(root+'Audio/SW_'+cue)
+    assert isinstance(sound,u.SoundWave), cue
+    assert sound.get_editor_property('looping') == (cue in ('Rain','Crowd')), cue
+u.log('Canal verified nine sound waves and two loops')
 sky=lib.load_asset(root+'MPC_Canal')
 keys={str(p.get_editor_property('parameter_name')) for p in sky.get_editor_property('scalar_parameters')}
 assert keys=={'Snow','Night','Sunset','Morning'}, keys

@@ -2,6 +2,29 @@
 
 Use this file to record completed UE5 work, important implementation decisions, generated artifact paths, failed attempts, and follow-up requirements.
 
+## 2026-12-27 - Victoria street HUD and ElevenLabs sound
+
+- Added Slate art and matching UMG hit regions for the live population and
+  policy, time, weather and camera return. The street controls and a north-up
+  district schematic track the viewport and player. The first capture still
+  showed the outlines of the previous buttons. Disabled their brush drawing
+  while the new controls are painted. Detail and evaluation panels retain
+  their diagnostic layout.
+- Generated nine recordings with ElevenLabs SFX v3. The two ambience loops
+  read rain intensity and cached crowd positions. The shoe and clothing
+  cues use the existing gait phase. A separate random stream varies pitch.
+  There are no online calls during gameplay. See the [authoring and test
+  guide](docs/guides/canal-cast.md) and `Content/PCSP/Canal/Audio`.
+- The first real-time offscreen recording was silent due to application focus.
+  Using `-DeterministicAudio` for the test kept the game and system audio
+  settings unchanged. The checker now tests the recording as well as events.
+  Listen to `Saved/BouncedWavFiles/CanalMix.wav` and inspect
+  `Saved/Canal/Frame3.png`. Both outputs are local to this worktree.
+- UE 5.9 Win64 Development editor build, three pipeline tests, sound bank
+  import, fresh-load verification and the 1,024-person game smoke passed.
+  See `Saved/Logs/pipeline_bake_audio.log`, `pipeline_verify_cast.log`
+  and `CanalGame.log`. Packaged build playback remains untested.
+
 ## 2026-12-27 - Third-person exploration with the supplied cast
 
 - Extended the Visual map's V / Walk mode with either Shift key, mouse-wheel
