@@ -1,0 +1,89 @@
+
+== (128, 0) decisions 3772 used async 0 | offline vs engine logits max err 0.0
+ control: async off, neighbour/count inputs equal legacy shadow: True
+ yardstick: legacy own 0-0.5s count staleness: count differs 4.9%, mean TV 0.0022
+
+== (128, 1) decisions 3758 used async 2990 | offline vs engine logits max err 0.0
+ missing neighbour 0.00% | same 3 100.0% exact order 100.0% | full but different 0.0% | count(obs19) equal 96.3%, mean abs diff 0.037 agents
+ TV async-legacy mean 0.0017 p95 0.0000 max 0.259 | same-draw action flips 0.41% | argmax flips 0.20%
+   within missing: TV 0.0000 flips-share 0.00; missing filled: TV 0.0017 flips 0.41%; count only: TV 0.0017
+   yardstick legacy fresh-count TV 0.0016 flips 0.40%
+   mean action prob shift, pct points: {6: -0.04, 13: 0.01, 16: 0.01, 10: 0.01} aggregate TV 0.00039
+
+== (256, 0) decisions 3504 used async 0 | offline vs engine logits max err 0.0
+ control: async off, neighbour/count inputs equal legacy shadow: True
+ yardstick: legacy own 0-0.5s count staleness: count differs 10.5%, mean TV 0.0041
+
+== (256, 1) decisions 3515 used async 2747 | offline vs engine logits max err 0.0
+ missing neighbour 0.00% | same 3 100.0% exact order 100.0% | full but different 0.0% | count(obs19) equal 93.4%, mean abs diff 0.067 agents
+ TV async-legacy mean 0.0021 p95 0.0011 max 0.308 | same-draw action flips 0.59% | argmax flips 0.25%
+   within missing: TV 0.0000 flips-share 0.00; missing filled: TV 0.0021 flips 0.59%; count only: TV 0.0021
+   yardstick legacy fresh-count TV 0.0038 flips 0.92%
+   mean action prob shift, pct points: {19: -0.01, 6: 0.01, 18: -0.0, 0: 0.0} aggregate TV 0.00022
+
+== (512, 0) decisions 7093 used async 0 | offline vs engine logits max err 0.0
+ control: async off, neighbour/count inputs equal legacy shadow: True
+ yardstick: legacy own 0-0.5s count staleness: count differs 17.6%, mean TV 0.0043
+
+== (512, 1) decisions 7119 used async 5583 | offline vs engine logits max err 0.0
+ missing neighbour 0.00% | same 3 99.7% exact order 99.7% | full but different 0.3% | count(obs19) equal 83.9%, mean abs diff 0.179 agents
+ TV async-legacy mean 0.0042 p95 0.0194 max 0.564 | same-draw action flips 1.04% | argmax flips 0.27%
+   within missing: TV 0.0000 flips-share 0.00; missing filled: TV 0.0042 flips 1.04%; count only: TV 0.0041
+   yardstick legacy fresh-count TV 0.0042 flips 1.03%
+   mean action prob shift, pct points: {6: 0.02, 13: 0.02, 14: -0.01, 3: -0.01} aggregate TV 0.00036
+
+== (1024, 0) decisions 8440 used async 0 | offline vs engine logits max err 0.0
+ control: async off, neighbour/count inputs equal legacy shadow: True
+ yardstick: legacy own 0-0.5s count staleness: count differs 8.9%, mean TV 0.0030
+
+== (1024, 1) decisions 8470 used async 5398 | offline vs engine logits max err 0.0
+ missing neighbour 0.00% | same 3 97.9% exact order 97.9% | full but different 2.1% | count(obs19) equal 88.3%, mean abs diff 0.134 agents
+ TV async-legacy mean 0.0036 p95 0.0145 max 0.706 | same-draw action flips 0.87% | argmax flips 0.35%
+   within missing: TV 0.0000 flips-share 0.00; missing filled: TV 0.0036 flips 0.87%; count only: TV 0.0033
+   yardstick legacy fresh-count TV 0.0025 flips 0.65%
+   mean action prob shift, pct points: {6: -0.07, 0: 0.02, 14: 0.01, 16: 0.01} aggregate TV 0.00077
+
+CLOSED LOOP
+128 decision off [616, 631, 620, 646, 646, 613] on [616, 647, 624, 625, 619, 627] mean diff -0.4% paired t -0.32
+128 interaction_complete off [481, 512, 503, 513, 500, 511] on [492, 518, 482, 494, 496, 510] mean diff -0.9% paired t -0.88
+128 move_failed off [6, 2, 2, 3, 1, 1] on [0, 1, 1, 3, 0, 1] mean diff -60.0% paired t -1.63
+128 act TV on-vs-off same seed [0.052, 0.044, 0.05, 0.059, 0.065, 0.051] | off-vs-off other seeds mean 0.057 | pooled 0.0249 {'SocializeInitiate': (37.5, 38.5), 'RestAlone': (26.2, 25.8), 'FocusedWork': (13.3, 14.2), 'LeisureOutdoor': (4.6, 4.3), 'DeepStudy': (3.4, 3.1), 'RestWithOthers': (3.2, 3.0)}
+128 cat TV on-vs-off same seed [0.025, 0.025, 0.033, 0.036, 0.032, 0.025] | off-vs-off other seeds mean 0.042 | pooled 0.0122 {'Social': (40.7, 41.3), 'Rest': (28.5, 28.2), 'Work': (15.3, 15.5), 'Observe': (6.5, 6.2), 'Study': (3.3, 3.1), 'Eat': (2.7, 3.0)}
+128 occ TV on-vs-off same seed [0.063, 0.046, 0.036, 0.05, 0.054, 0.05] | off-vs-off other seeds mean 0.066 | pooled 0.0169 {'Social': (30.3, 30.5), 'Rest': (28.1, 28.2), 'Work': (20.8, 21.7), 'Observe': (6.8, 6.7), 'Study': (6.0, 5.1), 'Eat': (3.8, 4.3)}
+256 decision off [1182, 1143, 1179] on [1180, 1143, 1192] mean diff 0.3% paired t 0.78
+256 interaction_complete off [940, 912, 937] on [936, 911, 931] mean diff -0.4% paired t -2.52
+256 move_failed off [3, 2, 1] on [4, 1, 6] mean diff 83.3% paired t 0.94
+256 act TV on-vs-off same seed [0.029, 0.017, 0.02] | off-vs-off other seeds mean 0.03 | pooled 0.0158 {'SocializeInitiate': (36.4, 36.4), 'RestAlone': (27.8, 28.2), 'FocusedWork': (18.6, 17.8), 'LeisureOutdoor': (4.1, 4.2), 'RestWithOthers': (2.4, 2.6), 'EatSlow': (2.4, 2.2)}
+256 cat TV on-vs-off same seed [0.015, 0.005, 0.028] | off-vs-off other seeds mean 0.028 | pooled 0.01 {'Social': (39.0, 39.8), 'Rest': (29.9, 29.9), 'Work': (19.5, 18.9), 'Observe': (5.4, 5.4), 'Study': (2.2, 2.2), 'Eat': (2.1, 1.9)}
+256 occ TV on-vs-off same seed [0.023, 0.027, 0.028] | off-vs-off other seeds mean 0.038 | pooled 0.0203 {'Social': (29.5, 30.1), 'Rest': (29.5, 29.8), 'Work': (26.8, 25.3), 'Observe': (5.6, 5.8), 'Study': (2.8, 3.4), 'Eat': (2.8, 2.5)}
+512 decision off [2319, 2417, 2357] on [2305, 2402, 2412] mean diff 0.4% paired t 0.37
+512 interaction_complete off [1643, 1679, 1648] on [1662, 1660, 1631] mean diff -0.3% paired t -0.46
+512 move_failed off [217, 276, 249] on [210, 277, 264] mean diff 1.2% paired t 0.47
+512 act TV on-vs-off same seed [0.02, 0.012, 0.018] | off-vs-off other seeds mean 0.023 | pooled 0.0089 {'SocializeInitiate': (36.0, 36.5), 'FocusedWork': (26.0, 26.1), 'RestAlone': (24.1, 24.0), 'LeisureOutdoor': (2.7, 2.7), 'EatSlow': (1.9, 1.7), 'DeepStudy': (1.7, 1.6)}
+512 cat TV on-vs-off same seed [0.01, 0.008, 0.01] | off-vs-off other seeds mean 0.014 | pooled 0.0052 {'Social': (43.9, 44.0), 'Rest': (27.5, 27.7), 'Work': (18.2, 18.0), 'Observe': (4.4, 4.3), 'Study': (2.2, 2.2), 'Eat': (1.9, 1.8)}
+512 occ TV on-vs-off same seed [0.02, 0.026, 0.018] | off-vs-off other seeds mean 0.026 | pooled 0.0108 {'Social': (34.7, 34.1), 'Rest': (26.9, 27.1), 'Work': (25.6, 26.0), 'Observe': (4.4, 4.4), 'Study': (3.5, 3.3), 'Eat': (2.5, 2.3)}
+1024 decision off [2793, 2825, 2822] on [2852, 2797, 2821] mean diff 0.4% paired t 0.39
+1024 interaction_complete off [1316, 1332, 1297] on [1345, 1308, 1324] mean diff 0.8% paired t 0.62
+1024 move_failed off [432, 453, 463] on [452, 433, 411] mean diff -3.9% paired t -0.83
+1024 act TV on-vs-off same seed [0.023, 0.027, 0.024] | off-vs-off other seeds mean 0.029 | pooled 0.0127 {'SocializeInitiate': (35.9, 35.8), 'FocusedWork': (28.5, 27.9), 'RestAlone': (22.4, 23.5), 'LeisureOutdoor': (2.8, 2.7), 'RestWithOthers': (1.8, 1.8), 'DeepStudy': (1.6, 1.6)}
+1024 cat TV on-vs-off same seed [0.014, 0.011, 0.018] | off-vs-off other seeds mean 0.02 | pooled 0.0083 {'Social': (45.0, 45.0), 'Rest': (29.9, 30.5), 'Work': (12.7, 12.6), 'Observe': (5.9, 5.6), 'Study': (2.7, 2.6), 'Eat': (1.6, 1.7)}
+1024 occ TV on-vs-off same seed [0.008, 0.012, 0.01] | off-vs-off other seeds mean 0.019 | pooled 0.0052 {'Social': (36.5, 36.8), 'Rest': (28.5, 28.6), 'Work': (21.2, 21.0), 'Observe': (5.8, 5.5), 'Study': (3.9, 3.9), 'Eat': (1.7, 1.7)}
+
+
+PAIRED SIGN-FLIP TEST
+128 act pooled TV 0.0249 exact p 0.25 (min possible 0.031)
+    SocializeInitiate per-seed diff pp [1.8, -1.1, -1.0, 1.1, 3.9, 1.4]
+    FocusedWork per-seed diff pp [2.1, 0.1, 2.2, -1.0, -0.2, 2.4]
+    EatQuick per-seed diff pp [0.0, 0.9, 0.3, 0.5, 1.0, 0.3]
+    RestAlone per-seed diff pp [-0.6, 0.6, -1.0, -2.1, 0.9, -0.4]
+128 cat pooled TV 0.0122 exact p 0.438 (min possible 0.031)
+    Social per-seed diff pp [1.0, -0.9, -0.1, 0.6, 1.5, 1.6]
+    Rest per-seed diff pp [-0.1, 0.7, -2.1, -0.7, 1.0, -0.7]
+    Observe per-seed diff pp [-0.7, -0.5, 0.5, -1.6, 0.7, 0.0]
+    Eat per-seed diff pp [-0.1, 0.5, 1.0, 0.5, 0.0, -0.4]
+256 act pooled TV 0.0158 exact p 0.25 (min possible 0.250)
+256 cat pooled TV 0.01 exact p 0.5 (min possible 0.250)
+512 act pooled TV 0.0089 exact p 1.0 (min possible 0.250)
+512 cat pooled TV 0.0052 exact p 0.5 (min possible 0.250)
+1024 act pooled TV 0.0127 exact p 0.75 (min possible 0.250)
+1024 cat pooled TV 0.0083 exact p 0.5 (min possible 0.250)

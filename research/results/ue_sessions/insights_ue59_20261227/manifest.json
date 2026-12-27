@@ -1,0 +1,78 @@
+[
+  {
+    "path": "mass",
+    "npcs": 1024,
+    "seed": 0,
+    "seconds": 15,
+    "command": [
+      "E:\\UE\\UE_5.9\\Engine\\Binaries\\Win64\\UnrealEditor.exe",
+      "D:\\pcsp-bench\\ue\\cnzoi\\cnzoi.uproject",
+      "/Game/PCSP/Maps/Map_PCSPDistrict_Portfolio",
+      "-game",
+      "-WINDOWED",
+      "-ResX=800",
+      "-ResY=450",
+      "-Unattended",
+      "-NoSplash",
+      "-NoSound",
+      "-PCSP_AgentCount=0",
+      "-PCSP_MassEntityCount=1024",
+      "-PCSP_SpawnSeed=0",
+      "-PCSP_RunDurationSeconds=15",
+      "-trace=cpu,gpu,frame,bookmark,task",
+      "-tracefile=D:\\pcsp-bench\\ue\\cnzoi\\Saved\\Profiling\\insights_ue59_20261227\\mass_1024.utrace",
+      "-ExecCmds=t.IdleWhenNotForeground 0, Slate.bAllowThrottling 0, r.VSync 0, t.MaxFPS 0"
+    ],
+    "background_before_pct": 11.5,
+    "background_during_pct": 16.4,
+    "trace": "D:\\pcsp-bench\\ue\\cnzoi\\Saved\\Profiling\\insights_ue59_20261227\\mass_1024.utrace",
+    "trace_mb": 90.6,
+    "trace_sha256": "c27117413582252691f379d2ded2d279ce7dbe7e81897cc970bd4d3642928cfe",
+    "commit": "62958f5050291ad3bd80a537acaf7d9c42062c52",
+    "screenshots": [
+      "mass_1024_overview.png",
+      "mass_1024_frame1.png",
+      "mass_1024_frame2.png",
+      "mass_1024_frame3.png",
+      "mass_1024_frame4.png"
+    ]
+  },
+  {
+    "path": "actor",
+    "npcs": 1024,
+    "seed": 0,
+    "seconds": 60,
+    "command": [
+      "E:\\UE\\UE_5.9\\Engine\\Binaries\\Win64\\UnrealEditor.exe",
+      "D:\\pcsp-bench\\ue\\cnzoi\\cnzoi.uproject",
+      "/Game/PCSP/Maps/Map_PCSPDistrict_Portfolio",
+      "-game",
+      "-WINDOWED",
+      "-ResX=800",
+      "-ResY=450",
+      "-Unattended",
+      "-NoSplash",
+      "-NoSound",
+      "-PCSP_AgentCount=1024",
+      "-PCSP_MassEntityCount=0",
+      "-PCSP_SpawnSeed=0",
+      "-PCSP_RunDurationSeconds=60",
+      "-trace=cpu,gpu,frame,bookmark,task",
+      "-tracefile=D:\\pcsp-bench\\ue\\cnzoi\\Saved\\Profiling\\insights_ue59_20261227\\actor_1024.utrace",
+      "-ExecCmds=t.IdleWhenNotForeground 0, Slate.bAllowThrottling 0, r.VSync 0, t.MaxFPS 0"
+    ],
+    "background_before_pct": 10.9,
+    "background_during_pct": 13.3,
+    "trace": "D:\\pcsp-bench\\ue\\cnzoi\\Saved\\Profiling\\insights_ue59_20261227\\actor_1024.utrace",
+    "trace_mb": 239.6,
+    "trace_sha256": "545c0cb7c383383806f92075db8181a279a86f00b1fa6fd3051e5f768fa83588",
+    "commit": "62958f5050291ad3bd80a537acaf7d9c42062c52",
+    "screenshots": [
+      "actor_1024_overview.png",
+      "actor_1024_frame1.png",
+      "actor_1024_frame2.png",
+      "actor_1024_frame3.png",
+      "actor_1024_frame4.png"
+    ]
+  }
+]

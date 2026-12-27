@@ -2,6 +2,48 @@
 
 Use this file to record completed UE5 work, important implementation decisions, generated artifact paths, failed attempts, and follow-up requirements.
 
+## 2026-12-27 - Unclamped 5.9 re-measurement and Insights captures
+
+- Repeated the 24-run matrix with unclamped `wall_ms` logging. All 24 attempts
+  accepted, raw hashes verified. It reproduces the 2026-12-25 means to within
+  4% and replaces its capped p95 values.
+
+| NPCs | Actor mean ms | Mass mean ms | Ratio | Actor p95 / p99 | Mass p95 / p99 |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 128 | 17.57 ± 0.13 | 5.12 ± 0.03 | 3.4× | 23.1 / 27.8 | 6.5 / 7.9 |
+| 256 | 37.52 ± 0.26 | 5.88 ± 0.02 | 6.4× | 58.5 / 73.3 | 7.8 / 9.5 |
+| 512 | 100.47 ± 0.92 | 7.44 ± 0.04 | 13.5× | 184.8 / 376.0 | 10.9 / 12.8 |
+| 1,024 | 370.66 ± 1.30 | 15.21 ± 0.14 | 24.4× | 525.3 / 568.8 | 22.3 / 25.6 |
+
+- Finding: at 1,024 Actors the per-agent all-actor scan in
+  `UPCSPSocialContextComponent::RefreshSummary` is most of the cost. With
+  `pcsp.AsyncSpatialQueries 1` (3 seeds, nothing else changed) the Actor mean
+  dropped from 370.66 to 172.89 ms with the grid as it was then. Do not present
+  24.4× as the cost of the Actor representation.
+- Behaviour check of that grid, 24 fixed-timestep runs: not equivalent.
+  `UPCSPSpatialQuerySubsystem::BuildGridResults` found the nearest three only
+  within 3 × 3 cells, so sparse agents lost neighbour input. That changed 19.2%,
+  4.9% and 3.6% of actions at 128, 512 and 1,024 Actors. Evidence:
+  `research/results/ue_sessions/async_spatial_behavior_20261227/`.
+- Fixed in `f817169` with test `PCSP.Spatial.GridMatchesFullScan`. Repeat check
+  at 128/256/512/1,024: no missing neighbours, 0.4 to 1.0% of actions differ.
+  The temporary diagnostic was removed; 18 `PCSP.*` tests pass.
+- Fixed grid at 1,024 Actors, 3 seeds: 164.07 ± 3.99 ms, p95 186.3 ms, 10.8×
+  Mass. A run with the option off right after it: 360.63 ms.
+- `pcsp.AsyncSpatialQueries` is now 1 by default. Actor rows in the table above
+  were measured with it off; set it to 0 to reproduce them. Checked after the
+  change: a run without overrides logs the value 1, 18 `PCSP.*` tests pass, and
+  a 128-Actor run in city observation mode (`v3_city_2`) exits cleanly. How the
+  option affects behaviour in that mode was not compared.
+- Unreal Insights screenshots and timer statistics for both paths at 1,024 NPCs:
+  `research/results/ue_sessions/insights_ue59_20261227/`. Memory per NPC was not
+  measured.
+- `run_scaling_benchmark.py` gained `--extra-cvars`.
+- The first unattended night measured nothing: one `unity mcp` process per open Claude
+  session polled the full process list every 14 s and kept the CPU near 75%.
+- Measured in a separate worktree, because switching the branch of the main
+  checkout changes the code under a queued benchmark.
+
 ## 2026-12-27 - Authored cast clips, half-size bodies and mouse look
 
 - The three supplied FBX files hold a mesh, a mixamo-named skeleton and
@@ -216,6 +258,34 @@ Use this file to record completed UE5 work, important implementation decisions, 
   Preserve the prior baseline by setting `pcsp.CanalCast 0` before spawning.
   The visual budget and materials change GPU load. Existing performance
   results apply to the old presentation.
+
+## 2026-12-25 - UE 5.9 scaling baseline with tracked provenance
+
+- Added `tools/run_scaling_benchmark.py`: sequential, interleaved Actor/Mass runs
+  that wait for an idle machine, record background CPU, repeat contaminated runs
+  and stop if the measured inputs differ from the commit.
+- Ran 128/256/512/1,024 NPCs × 2 paths × seeds 0/1/2 on the Portfolio map
+  (visible 800×450, 60 s). 24 runs accepted; 6 further attempts exceeded 20%
+  background CPU and were discarded. Raw file hashes verified.
+
+| NPCs | Actor mean ms (wall clock) | Mass mean ms (wall clock) | Ratio | Actor window-p95 | Mass window-p95 |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 128 | 17.32 ± 0.20 | 5.12 ± 0.06 | 3.4× | 26.9 | 6.0 |
+| 256 | 38.10 ± 0.92 | 5.89 ± 0.10 | 6.5× | 84.6 ± 14.5 | 7.4 |
+| 512 | 101.33 ± 0.13 | 7.45 ± 0.01 | 13.6× | 400 (cap) | 11.8 |
+| 1,024 | 360.07 ± 1.82 | 15.76 ± 0.65 | 22.9× | 400 (cap) | 25.2 |
+
+- Actor p95 at 512 and 1,024 is at the 400 ms telemetry cap. The cap also lowers
+  the `frame_stats` Actor mean at 1,024 to 289.9 ms, so the table uses the
+  wall-clock CSV. The 2026-09-06 Actor means came from the capped file and are
+  probably understated at high counts.
+- Do not read this as a gain over 5.8: representation, code and probably
+  hardware differ. Accepted runs still had 13 to 20% background CPU.
+- `PCSP.*` automation 17/17 passed. A separate rendered 1,024 Mass smoke at
+  1280×720 showed NPCs, animation and HUD. The 16-agent PIE smoke and the
+  packaged executable's rendering remain untested on 5.9.
+- Results: `research/results/ue_sessions/scaling_ue59_20261225/`. Conditions and
+  limits: [measurement-provenance.md](docs/validation/measurement-provenance.md).
 
 ## 2026-12-25 - Victorian Visual district
 

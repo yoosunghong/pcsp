@@ -1,0 +1,32 @@
+[
+  {
+    "path": "actor",
+    "npcs": 1024,
+    "seed": 0,
+    "command": [
+      "E:\\UE\\UE_5.9\\Engine\\Binaries\\Win64\\UnrealEditor.exe",
+      "D:\\pcsp-bench\\ue\\cnzoi\\cnzoi.uproject",
+      "/Game/PCSP/Maps/Map_PCSPDistrict_Portfolio",
+      "-game",
+      "-WINDOWED",
+      "-ResX=800",
+      "-ResY=450",
+      "-Unattended",
+      "-NoSplash",
+      "-NoSound",
+      "-PCSP_AgentCount=1024",
+      "-PCSP_MassEntityCount=0",
+      "-PCSP_SpawnSeed=0",
+      "-PCSP_RunDurationSeconds=60",
+      "-ExecCmds=t.IdleWhenNotForeground 0, Slate.bAllowThrottling 0, r.VSync 0, t.MaxFPS 0"
+    ],
+    "background_before_pct": 6.7,
+    "exit_code": 0,
+    "elapsed_s": 80.2,
+    "background_during_pct": 11.7,
+    "session": "20261227_181026",
+    "contaminated": false,
+    "completed": true,
+    "passed": true
+  }
+]

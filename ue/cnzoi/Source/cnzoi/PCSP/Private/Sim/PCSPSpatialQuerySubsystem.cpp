@@ -11,7 +11,7 @@
 #include "Stats/Stats.h"
 
 static TAutoConsoleVariable<int32> CVarPCSPAsyncSpatialQueries(
-	TEXT("pcsp.AsyncSpatialQueries"), 0,
+	TEXT("pcsp.AsyncSpatialQueries"), 1,
 	TEXT("Use POD snapshot + worker-grid spatial queries (0=legacy per-agent scans, 1=async grid)."),
 	ECVF_Default);
 
@@ -104,6 +104,14 @@ bool UPCSPSpatialQuerySubsystem::GetQueryResult(const AActor* Owner,
 	{
 		if (AActor* Actor = Weak.Get()) { OutNearest.Add(Actor); }
 	}
+	// Rank the snapshot's candidates by where they are now, so agents that moved
+	// since the snapshot do not change which three the observation reads.
+	const FVector OwnerLocation = Owner->GetActorLocation();
+	OutNearest.Sort([&OwnerLocation](const AActor& A, const AActor& B)
+	{
+		return FVector::DistSquared(OwnerLocation, A.GetActorLocation())
+			< FVector::DistSquared(OwnerLocation, B.GetActorLocation());
+	});
 	return true;
 }
 
@@ -210,7 +218,15 @@ UPCSPSpatialQuerySubsystem::FJobResult UPCSPSpatialQuerySubsystem::BuildGridResu
 		const int32 CellRadius = FMath::Max(1, FMath::CeilToInt(Owner.Radius / CellSize));
 		const FIntPoint OwnerCell(FMath::FloorToInt(Owner.Position.X / CellSize),
 			FMath::FloorToInt(Owner.Position.Y / CellSize));
-		TArray<FCandidate> Candidates;
+		TArray<FCandidate, TInlineAllocator<NearestCandidateCount + 1>> Nearest;
+		auto AddCandidate = [&](const int32 CandidateIndex, const float DistanceSq)
+		{
+			int32 Slot = Nearest.Num();
+			while (Slot > 0 && DistanceSq < Nearest[Slot - 1].DistanceSq) { --Slot; }
+			if (Slot >= NearestCandidateCount) { return; }
+			Nearest.Insert({CandidateIndex, DistanceSq}, Slot);
+			if (Nearest.Num() > NearestCandidateCount) { Nearest.Pop(EAllowShrinking::No); }
+		};
 
 		for (int32 CellY = OwnerCell.Y - CellRadius; CellY <= OwnerCell.Y + CellRadius; ++CellY)
 		{
@@ -223,7 +239,7 @@ UPCSPSpatialQuerySubsystem::FJobResult UPCSPSpatialQuerySubsystem::BuildGridResu
 					if (CandidateIndex == OwnerIndex) { continue; }
 					const float DistanceSq = FVector3f::DistSquared(
 						Owner.Position, Snapshot[CandidateIndex].Position);
-					Candidates.Add({CandidateIndex, DistanceSq});
+					AddCandidate(CandidateIndex, DistanceSq);
 					if (DistanceSq <= RadiusSq)
 					{
 						Result.PerActor[OwnerIndex].Nearby.Add(CandidateIndex);
@@ -232,14 +248,22 @@ UPCSPSpatialQuerySubsystem::FJobResult UPCSPSpatialQuerySubsystem::BuildGridResu
 			}
 		}
 
-		Candidates.Sort([](const FCandidate& A, const FCandidate& B)
+		// Anyone outside the searched cells is at least CellRadius cells away. The
+		// legacy scan has no range limit, so when that does not settle the list
+		// (sparse areas), look at every agent.
+		if (Nearest.Num() < NearestCandidateCount
+			|| Nearest.Last().DistanceSq > FMath::Square(CellRadius * CellSize))
 		{
-			return A.DistanceSq < B.DistanceSq;
-		});
-		const int32 NearestCount = FMath::Min(3, Candidates.Num());
-		for (int32 Index = 0; Index < NearestCount; ++Index)
+			Nearest.Reset();
+			for (int32 Index = 0; Index < Snapshot.Num(); ++Index)
+			{
+				if (Index == OwnerIndex) { continue; }
+				AddCandidate(Index, FVector3f::DistSquared(Owner.Position, Snapshot[Index].Position));
+			}
+		}
+		for (const FCandidate& Candidate : Nearest)
 		{
-			Result.PerActor[OwnerIndex].Nearest.Add(Candidates[Index].Index);
+			Result.PerActor[OwnerIndex].Nearest.Add(Candidate.Index);
 		}
 	}
 

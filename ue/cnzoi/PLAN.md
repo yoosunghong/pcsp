@@ -132,8 +132,12 @@ Movement is an execution detail, not a policy action. The policy should output s
 - [x] Replace the README link to the untracked `PORTFOLIO.md`; record the three
       quoted measurements with conditions in
       `docs/validation/measurement-provenance.md`.
-- [ ] Recover the raw all-Mass and matched-scaling sessions and track summary
-      CSV, hardware, build, command and hashes.
+- [x] Track summary CSV, hardware, build, command and hashes for the all-Mass
+      and matched-scaling benchmarks. Closed by a new UE 5.9 measurement
+      (2026-12-25, repeated with unclamped frame times 2026-12-27, 24 runs each),
+      not by recovery: the raw 5.8 sessions are still
+      missing and their numbers stay "quoted from DONE.md". See
+      [measurement-provenance.md](docs/validation/measurement-provenance.md).
 
 The research API contract, v3 observation schema, action ontology, export
 format and checkpoints are unchanged, and the default runtime observation is
@@ -558,8 +562,20 @@ Detailed portfolio docs live under [docs/portfolio/](docs/portfolio/).
       on 2026-09-02 with 0 Actor NPCs. At 1,024 Mass entities, frame mean is
       `28.42 ± 0.17 ms` and p95 is `34.14 ± 0.11 ms`. Report:
       [docs/portfolio/benchmarks/all-mass-portfolio-20260902.md](docs/portfolio/benchmarks/all-mass-portfolio-20260902.md).
-- [ ] Attach Unreal Insights captures and report game/navigation/Mass/render
-      breakdown plus memory per NPC. Persona-distinctness by simulation tier is
+- [x] Check behaviour with `pcsp.AsyncSpatialQueries 1` (2026-12-27): **not
+      equivalent**. The grid misses neighbours beyond its 3 × 3 cells, which
+      changes 19.2% of actions at 128 Actors and 3.6% at 1,024. See
+      [measurement-provenance.md](docs/validation/measurement-provenance.md).
+- [x] Make the async grid return the true nearest neighbours at any distance
+      (`f817169`) and repeat the behaviour check: 0.4 to 1.0% of actions differ,
+      the same size as the legacy path's own staleness.
+- [x] Time the fixed grid at 1,024 Actors: 164.07 ± 3.99 ms against 370.66 ms
+      (2026-12-27, 3 seeds).
+- [x] Make `pcsp.AsyncSpatialQueries 1` the default (2026-12-27). Set it to 0 for
+      the legacy scan.
+- [ ] Measure memory per NPC. The other half of this item is done: Unreal
+      Insights captures for Actor and Mass at 1,024 NPCs (2026-12-27) are in
+      [measurement-provenance.md](docs/validation/measurement-provenance.md). Persona-distinctness by simulation tier is
       now covered by the [full-PCSP three-seed independent-evaluator audit](../../research/docs/integration/ue-simulation-tier-behavior.md).
       Do not use
       `-RenderOffscreen` results as FPS proof.
