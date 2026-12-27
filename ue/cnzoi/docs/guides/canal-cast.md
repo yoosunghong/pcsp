@@ -8,7 +8,8 @@ Start Play in `Map_PCSPDistrict_Portfolio_Visual`. The rooftop observer and the 
 | Y | Automatic showers → Clear → Rain → Snow |
 | V | Enter third-person play on the central bridge, or return to the observer |
 | W A S D, either Shift, Space | Move relative to the camera, hold to run, jump |
-| Right mouse drag, Q / E | Orbit the street camera, or turn with keys |
+| Mouse, Q / E | Orbit the street camera, or turn with keys |
+| Hold Alt | Free the pointer to click the HUD while walking |
 | Mouse wheel | Zoom in or out |
 | Tab, Shift+Tab, F | Inspect next, previous, or follow a citizen |
 | H | Hide or restore the interface |
@@ -33,7 +34,9 @@ With the recordings present, run `python tools/prepare_canal_audio.py` with NumP
 
 The player wears a wide hat and a blue cape. Citizen A wears a beret and carries a satchel. Citizen B wears a waistcoat and tie. The three skinned meshes, skeletons and 2048 × 2048 base-colour textures are saved in `Content/PCSP/Canal`.
 
-The supplied rigs have no animation clips. `UCanalRig` animates the imported joints at runtime, blending breathing, head turns, alternating steps and arm swing with movement speed. The player also has a sprint, tucked jump and landing. Nearby citizens gesture during interactions. Clothing follows the original skin weights and can intersect limbs during wide strides.
+The supplied FBX files contain a mesh and skeleton but no animation clips. The clips in `Content/PCSP/Canal/Anim` are authored for each body. Each has Idle, Walk and Run, and the player also has JumpStart, JumpAir and Land. `UCanalRig` samples them at load and blends idle, walk and run by movement speed. Cadence follows the `Stride` curve stored in each gait clip (ground speed in cm/s at unit scale), which keeps the planted foot on the ground. The player walks at about 127 cm/s and runs at about 390 cm/s at unit scale. A lean into turns and the talking hand of nearby citizens are layered on top. Clothing follows the original skin weights and can intersect limbs during wide strides.
+
+Citizens and the player are drawn at 1.5 times life size (`APCSPMassSpawner::RepresentationScale`). Mass speed scales with the body, so citizens cross the district at half the previous world speed.
 
 In street view only, close rigs ease sideways when their course intersects the player. This is a visual offset of up to 95 cm at unit scale. Navigation, selection and telemetry use the underlying Mass transform. Use observer mode for positional comparisons. Dense crossings and sharp reversals can still cause overlaps.
 
@@ -47,10 +50,20 @@ Run from `ue/cnzoi` in this worktree. Blender's generated interchange files go t
 python tools/canal_build_mcp.py build_editor
 & 'C:/Program Files/Blender Foundation/Blender 5.2/blender.exe' -b --factory-startup --python-exit-code 1 --python tools/prepare_street_cast.py
 & 'C:/Program Files/Blender Foundation/Blender 5.2/blender.exe' -b --factory-startup --python-exit-code 1 --python tools/preview_canal.py
+& 'C:/Program Files/Blender Foundation/Blender 5.2/blender.exe' -b --factory-startup --python-exit-code 1 --python tools/canal_anim/to_metres.py
+python tools/canal_anim/build_clips.py
 python tools/canal_build_mcp.py bake_cast
 python tools/canal_build_mcp.py verify_cast
 python -B tools/test_canal_build_mcp.py
 ```
+
+### Animation clips
+
+`tools/canal_anim/build_clips.py` needs the `storybook-character-animation` skill scripts under `~/.claude/skills`, or their folder in `SCA_SCRIPTS`. `make_specs.py` holds the walk and run key poses for each body in hip heights and degrees. Idle and the jump clips come from the skill's generators and the profiles beside it. `finish.py` curls the fingers, straightens Citizen B's legs and writes one FBX per clip to `Saved/Canal`. Review sheets, silhouettes and GIFs go to `Saved/CanalAnim/<name>/renders`, with the automatic checks in `validation.md`.
+
+`prepare_street_cast.py` also repairs the supplied skins. Some sole and toe vertices of the player and Citizen A were bound to the other foot. Each boot now follows its own leg.
+
+The automatic skin-stretch check still fails on all three bodies because capes, skirts and straps are bound to the limbs. Judge cloth in the renders.
 
 ### Editor-independent MCP
 

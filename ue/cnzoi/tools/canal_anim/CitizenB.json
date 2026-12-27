@@ -1,0 +1,13 @@
+{
+  "name": "CitizenB",
+  "project": "PCSP Canal",
+  "personality": "조끼와 넥타이 차림의 키 큰 신사. 여유 있고 보폭이 길다",
+  "traits": {"energy": 0.5, "weight": 0.6, "bounce": 0.3, "confidence": 0.7, "tension": 0.4, "looseness": 0.35, "exaggeration": 0.3},
+  "gaze_stabilization": 0.7,
+  "acting_notes": [
+    "어깨를 펴고 상체를 곧게 세운다",
+    "발뒤꿈치부터 묵직하게 딛는 긴 보폭",
+    "팔은 크게 흔들지만 절제되어 있다",
+    "Idle에서 무게 중심을 낮게 두고 느리게 숨 쉰다"
+  ]
+}

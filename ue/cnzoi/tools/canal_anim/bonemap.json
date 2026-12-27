@@ -1,0 +1,9 @@
+{
+  "_comment": "Roles for the renamed Canal skeletons written by prepare_street_cast.py. Toes are unset so the stiff boots roll over the toe tip instead of pushing it into the ground.",
+  "hips": "Hips", "spine": ["Spine", "Spine1", "Chest"], "neck": "Neck", "head": "Head",
+  "shoulder_L": "LeftShoulder", "shoulder_R": "RightShoulder",
+  "upper_arm_L": "ArmL", "lower_arm_L": "ElbowL", "hand_L": "WristL",
+  "upper_arm_R": "ArmR", "lower_arm_R": "ElbowR", "hand_R": "WristR",
+  "upper_leg_L": "ThighL", "lower_leg_L": "KneeL", "foot_L": "FootL", "toe_L": null,
+  "upper_leg_R": "ThighR", "lower_leg_R": "KneeR", "foot_R": "FootR", "toe_R": null
+}

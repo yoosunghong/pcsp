@@ -60,7 +60,7 @@ struct FPCSPMassMoveTargetFragment : public FMassFragment
 	FVector Target = FVector::ZeroVector;
 	float Speed = 250.f;
 	/** Physical separation radius, scaled with the representation at spawn. */
-	float AgentRadius = 105.f;
+	float AgentRadius = 52.5f;
 	int16 GoalZoneVisualizationIndex = INDEX_NONE;
 	int16 ReservedSlotIndex = INDEX_NONE;
 	int16 LastCompletedZoneVisualizationIndex = INDEX_NONE;

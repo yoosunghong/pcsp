@@ -125,6 +125,7 @@ protected:
 	UPROPERTY(Transient) TObjectPtr<APawn> SurveyPawn;
 	FRotator SurveyRotation;
 	void UpdateStreet(float Dt);
+	void SetStreetCursor(bool bVisible);
 	void ApplySky();
 	UPROPERTY(Transient) TObjectPtr<class ACanalWeather> Atmosphere;
 	void HandleFocusKey();

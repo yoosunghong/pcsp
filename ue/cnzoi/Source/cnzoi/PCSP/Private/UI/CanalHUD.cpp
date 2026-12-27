@@ -257,7 +257,7 @@ struct FPainter
         Word(192,TEXT("Move"));
         Key(252,49,TEXT("Shift")); Word(324,TEXT("Run"));
         Key(377,62,TEXT("Space")); Word(473,TEXT("Jump"));
-        Word(551,TEXT("RMB /")); Key(583,26,TEXT("Q")); Key(613,26,TEXT("E")); Word(669,TEXT("Orbit"));
+        Word(545,TEXT("Mouse /")); Key(583,26,TEXT("Q")); Key(613,26,TEXT("E")); Word(669,TEXT("Orbit"));
         Panel({X+739,Y+12},{14,24},7,Color::Transparent,Ivory,1.25f,4);
         Line({{X+746,Y+12},{X+746,Y+20}},Ivory,1.35f);
         Line({{X+739,Y+20},{X+753,Y+20}},Ivory,1);

@@ -4,7 +4,7 @@ from pathlib import Path
 import sys
 
 import bpy
-from mathutils import Matrix
+from mathutils import Matrix, geometry
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -20,6 +20,34 @@ CAST = [
     ("CitizenA", "pcsp_civil_1", 168, 14),
     ("CitizenB", "pcsp_civil_2", 182, 10),
 ]
+
+
+def separate_feet(arm, body):
+    """Give each boot to its own leg. The supplied skins bind some sole and toe
+    vertices to the other foot, which stretches them across every stride."""
+    def chain(side):
+        joints = [arm.matrix_world @ arm.data.bones[key].head_local for key in ("Foot"+side, "Toe"+side)]
+        return joints + [arm.matrix_world @ arm.data.bones["Toe"+side].tail_local]
+
+    def distance(point, joints):
+        return min((point - geometry.intersect_point_line(point, a, b)[0]).length
+                   if 0 < geometry.intersect_point_line(point, a, b)[1] < 1
+                   else min((point-a).length, (point-b).length) for a, b in zip(joints, joints[1:]))
+
+    chains = {side: chain(side) for side in "LR"}
+    groups = {key+side: body.vertex_groups[key+side] for key in ("Foot", "Toe") for side in "LR"}
+    moved = 0
+    for vertex in body.data.vertices:
+        point = body.matrix_world @ vertex.co
+        own = min("LR", key=lambda side: distance(point, chains[side]))
+        other = "R" if own == "L" else "L"
+        for key in ("Foot", "Toe"):
+            stray = next((g.weight for g in vertex.groups if g.group == groups[key+other].index), 0)
+            if stray:
+                groups[key+other].remove([vertex.index])
+                groups[key+own].add([vertex.index], stray, "ADD")
+                moved += 1
+    print("Feet", body.name, moved)
 
 
 def prepare(name, folder, height, relax):
@@ -41,6 +69,7 @@ def prepare(name, folder, height, relax):
         key = bone.name.removeprefix("mixamorig:")
         bone.name = aliases.get(key, key)
     assert all(key in body.vertex_groups for key in aliases.values())
+    separate_feet(arm, body)
 
     # Rest the arms beside the torso for both the skeletal and distant bodies.
     # Apply the skin before rebinding so original vertex weights stay intact.
