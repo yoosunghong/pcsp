@@ -1,5 +1,6 @@
 #include "UI/PCSPDemoHUDWidgetBase.h"
 #include "CanalLayout.h"
+#include "CanalPainter.h"
 
 #include "Agent/PCSPAgentCharacter.h"
 #include "Agent/PCSPDemoPlayerController.h"
@@ -81,14 +82,14 @@ namespace
 	// and placement so the eight cards read as a single system.
 	namespace HudStyle
 	{
-		const FLinearColor PanelFill(0.009f, 0.027f, 0.042f, 0.93f);
-		const FLinearColor PanelOutline(0.84f, 0.61f, 0.29f, 0.61f);
-		const FLinearColor Accent(1.00f, 0.76f, 0.39f, 1.f);
-		const FLinearColor TextPrimary(1.00f, 0.932f, 0.803f, 1.f);
-		const FLinearColor TextSecondary(0.58f, 0.64f, 0.72f, 1.f);
-		const FLinearColor BarTrack(1.f, 1.f, 1.f, 0.09f);
+		const FLinearColor PanelFill = CanalHUD::Surface;
+		const FLinearColor PanelOutline = CanalHUD::Rim;
+		const FLinearColor Accent = CanalHUD::Highlight;
+		const FLinearColor TextPrimary = CanalHUD::Ivory;
+		const FLinearColor TextSecondary = CanalHUD::Muted;
+		const FLinearColor BarTrack = CanalHUD::Rule;
 
-		constexpr float CornerRadius = 6.f;
+		constexpr float CornerRadius = 21.f;
 		constexpr int32 TitleSize = 15;
 		constexpr int32 LabelSize = 14;
 		constexpr int32 ValueSize = 16;
@@ -112,7 +113,7 @@ namespace
 			Brush.DrawAs = ESlateBrushDrawType::RoundedBox;
 			Brush.TintColor = FSlateColor(Fill);
 			Brush.OutlineSettings = FSlateBrushOutlineSettings(
-				4.f, FSlateColor(PanelOutline), 1.f);
+				16.f, FSlateColor(PanelOutline), 1.f);
 			return Brush;
 		}
 
@@ -259,8 +260,8 @@ namespace
 	{
 		FButtonStyle Style = Button.GetStyle();
 		Style.Normal = HudStyle::MakeButtonBrush(HudStyle::PanelFill);
-		Style.Hovered = HudStyle::MakeButtonBrush(FLinearColor(.045f, .18f, .195f, .99f));
-		Style.Pressed = HudStyle::MakeButtonBrush(FLinearColor(.27f, .125f, .044f, 1.f));
+		Style.Hovered = HudStyle::MakeButtonBrush(CanalHUD::Hovered);
+		Style.Pressed = HudStyle::MakeButtonBrush(CanalHUD::Selected);
 		Style.Disabled = HudStyle::MakeButtonBrush(FLinearColor(0.f, 0.f, 0.f, 0.45f));
 		// The stock 8 px vertical padding is most of the button's height at this
 		// label size, so it has to come down with the font.
@@ -484,6 +485,7 @@ void UPCSPDemoHUDWidgetBase::PinComparison()
 {
 	if (AgentSnapshot.PersonaId <= 0) { return; }
 	PinnedSnapshot = AgentSnapshot;
+	if (PinnedEvidence.Scroll) { PinnedEvidence.Scroll->ScrollToStart(); }
 	PinnedAtSeconds = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.f;
 	RefreshPortfolioView();
 }
@@ -591,68 +593,69 @@ void UPCSPDemoHUDWidgetBase::BuildPortfolioView()
 		ClickSlot->SetZOrder(-100);
 	}
 
-	auto AddCard = [this](const FName Name, UTextBlock*& Text)
+	// Keep text in UMG for wrapping, fallback fonts and wheel scrolling. The
+	// fixed header and need meters are painted outside the scroll region.
+	auto AddCard = [this](FName Name, FPCSPResidentCard& Card)
 	{
-		UBorder* Card = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), Name);
-		Card->SetBrush(HudStyle::MakePanelBrush());
-		Card->SetPadding(FMargin(18.f));
-		UScrollBox* Scroll = WidgetTree->ConstructWidget<UScrollBox>();
-		Scroll->SetScrollBarVisibility(ESlateVisibility::Collapsed);
-		Text = WidgetTree->ConstructWidget<UTextBlock>();
-		SetCompactFont(Text, 15);
-		FSlateFontInfo Font = Text->GetFont();
-		Font.TypefaceFontName = TEXT("Regular");
-		Text->SetFont(Font);
-		Text->SetAutoWrapText(true);
-		Text->SetColorAndOpacity(FSlateColor(HudStyle::TextPrimary));
-		Scroll->AddChild(Text);
-		Card->AddChild(Scroll);
-		PortfolioCanvas->AddChildToCanvas(Card);
+		Card.Frame = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), Name);
+		Card.Frame->SetBrush(HudStyle::MakePanelBrush());
+		Card.Scroll = WidgetTree->ConstructWidget<UScrollBox>();
+		Card.Scroll->SetScrollbarThickness({4,4});
+		Card.Scroll->SetScrollbarPadding(FMargin(6,0,0,0));
+		auto* Column = WidgetTree->ConstructWidget<UVerticalBox>();
+		auto Section = [&](FLinearColor Tint)
+		{
+			auto* Text = WidgetTree->ConstructWidget<UTextBlock>();
+			Text->SetFont(FCoreStyle::GetDefaultFontStyle(TEXT("Regular"), 14));
+			Text->SetAutoWrapText(true);
+			Text->SetColorAndOpacity(FSlateColor(Tint));
+			Column->AddChildToVerticalBox(Text)->SetPadding(FMargin(0,0,0,12));
+			return Text;
+		};
+		Card.Action = Section(CanalHUD::Highlight);
+		Card.Target = Section(CanalHUD::Ivory);
+		Card.Portrait = Section(CanalHUD::Ivory);
+		Card.History = Section(CanalHUD::Muted);
+		Card.Note = Section(CanalHUD::Muted);
+		Card.Scroll->AddChild(Column);
+		Card.Frame->AddChild(Card.Scroll);
+		PortfolioCanvas->AddChildToCanvas(Card.Frame);
 	};
-	UTextBlock* Text = nullptr;
-	AddCard(TEXT("SelectedEvidenceCard"), Text);
-	SelectedEvidence = Text;
-	AddCard(TEXT("PinnedEvidenceCard"), Text);
-	PinnedEvidence = Text;
-	UBorder* Masthead = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("Masthead"));
-	Masthead->SetBrush(HudStyle::MakePanelBrush());
-	Masthead->SetVisibility(ESlateVisibility::HitTestInvisible);
-	PortfolioCanvas->AddChildToCanvas(Masthead);
-	PortfolioStatus = WidgetTree->ConstructWidget<UTextBlock>();
-	SetCompactFont(PortfolioStatus, 16);
-	PortfolioStatus->SetColorAndOpacity(FSlateColor(HudStyle::Accent));
-	PortfolioCanvas->AddChildToCanvas(PortfolioStatus);
-	UBorder* PerformanceBackground = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("PerformanceBackground"));
+	AddCard(TEXT("SelectedEvidenceCard"), SelectedEvidence);
+	AddCard(TEXT("PinnedEvidenceCard"), PinnedEvidence);
+	PerformanceBackground = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("PerformanceBackground"));
 	PerformanceBackground->SetBrush(HudStyle::MakePanelBrush());
 	PortfolioCanvas->AddChildToCanvas(PerformanceBackground);
 
-	auto AddButton = [this](const FName Name, const TCHAR* Label)
+	// Slate draws the complete control, including keyboard focus and disabled
+	// states. Keep the real UMG buttons for input routing and accessible labels.
+	auto AddButton = [this](TObjectPtr<UButton>& Control, FName Name, const TCHAR* Label)
 	{
-		UButton* Button = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass(), Name);
-		UTextBlock* Caption = WidgetTree->ConstructWidget<UTextBlock>();
+		Control = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass(), Name);
+		auto* Caption = WidgetTree->ConstructWidget<UTextBlock>();
 		Caption->SetText(FText::FromString(Label));
-		Button->AddChild(Caption);
-		StyleCameraButton(*Button);
-		HudStyle::SetFontSize(*Caption, 13);
-		PortfolioCanvas->AddChildToCanvas(Button);
-		return Button;
+		Control->AddChild(Caption);
+		Caption->SetRenderOpacity(0.f);
+		Control->SetBackgroundColor(FLinearColor::Transparent);
+		PortfolioCanvas->AddChildToCanvas(Control);
+		return Control.Get();
 	};
-	AddButton(TEXT("Clock"), TEXT("Time"))->OnClicked.AddUniqueDynamic(this, &UPCSPDemoHUDWidgetBase::CycleSky);
-	AddButton(TEXT("Forecast"), TEXT("Sky"))->OnClicked.AddUniqueDynamic(this, &UPCSPDemoHUDWidgetBase::CycleRain);
-	AddButton(TEXT("Street"), TEXT("Walk"))->OnClicked.AddUniqueDynamic(this, &UPCSPDemoHUDWidgetBase::ToggleStreetView);
-	AddButton(TEXT("PortfolioPin"), TEXT("Pin"))->OnClicked.AddUniqueDynamic(this, &UPCSPDemoHUDWidgetBase::PinComparison);
-	AddButton(TEXT("PortfolioClear"), TEXT("Clear pin"))->OnClicked.AddUniqueDynamic(this, &UPCSPDemoHUDWidgetBase::ClearComparison);
-	AddButton(TEXT("PortfolioDetails"), TEXT("Details / Back"))->OnClicked.AddUniqueDynamic(this, &UPCSPDemoHUDWidgetBase::ToggleDetails);
-	AddButton(TEXT("PortfolioCamera"), TEXT("Follow / Free"))->OnClicked.AddUniqueDynamic(this, &UPCSPDemoHUDWidgetBase::ToggleThirdPersonCamera);
-	AddButton(TEXT("PortfolioPerformance"), TEXT("Performance"))->OnClicked.AddUniqueDynamic(this, &UPCSPDemoHUDWidgetBase::TogglePerformance);
-	AddButton(TEXT("EvalPersona"), TEXT("1. Persona effect"))->OnClicked.AddUniqueDynamic(this, &UPCSPDemoHUDWidgetBase::EvaluatePersona);
-	AddButton(TEXT("EvalArchitecture"), TEXT("2. Execution"))->OnClicked.AddUniqueDynamic(this, &UPCSPDemoHUDWidgetBase::EvaluateArchitecture);
-	AddButton(TEXT("EvalInference"), TEXT("3. Inference"))->OnClicked.AddUniqueDynamic(this, &UPCSPDemoHUDWidgetBase::EvaluateInference);
-	AddButton(TEXT("EvalCount"), TEXT("NPCs"))->OnClicked.AddUniqueDynamic(this, &UPCSPDemoHUDWidgetBase::EvaluationCount);
-	AddButton(TEXT("EvalSeed"), TEXT("Seed"))->OnClicked.AddUniqueDynamic(this, &UPCSPDemoHUDWidgetBase::EvaluationSeed);
-	AddButton(TEXT("PerfPCSP"), TEXT("PCSP / Persona"))->OnClicked.AddUniqueDynamic(this, &UPCSPDemoHUDWidgetBase::EvaluationVariant0);
-	AddButton(TEXT("PerfBT"), TEXT("Needs heuristic"))->OnClicked.AddUniqueDynamic(this, &UPCSPDemoHUDWidgetBase::EvaluationVariant1);
-	AddButton(TEXT("PerfNoPersona"), TEXT("No Persona"))->OnClicked.AddUniqueDynamic(this, &UPCSPDemoHUDWidgetBase::EvaluationVariant2);
+	AddButton(CanalControls[0], TEXT("Clock"), TEXT("Time"))->OnClicked.AddUniqueDynamic(this, &UPCSPDemoHUDWidgetBase::CycleSky);
+	AddButton(CanalControls[1], TEXT("Forecast"), TEXT("Sky"))->OnClicked.AddUniqueDynamic(this, &UPCSPDemoHUDWidgetBase::CycleRain);
+	AddButton(CanalControls[2], TEXT("Street"), TEXT("Walk"))->OnClicked.AddUniqueDynamic(this, &UPCSPDemoHUDWidgetBase::ToggleStreetView);
+	AddButton(DockButtons[0], TEXT("PortfolioPin"), TEXT("Pin"))->OnClicked.AddUniqueDynamic(this, &UPCSPDemoHUDWidgetBase::PinComparison);
+	AddButton(DockButtons[1], TEXT("PortfolioClear"), TEXT("Clear pin"))->OnClicked.AddUniqueDynamic(this, &UPCSPDemoHUDWidgetBase::ClearComparison);
+	AddButton(DockButtons[2], TEXT("PortfolioCamera"), TEXT("Follow"))->OnClicked.AddUniqueDynamic(this, &UPCSPDemoHUDWidgetBase::ToggleThirdPersonCamera);
+	AddButton(DockButtons[3], TEXT("PortfolioDetails"), TEXT("Details"))->OnClicked.AddUniqueDynamic(this, &UPCSPDemoHUDWidgetBase::ToggleDetails);
+	AddButton(DockButtons[4], TEXT("PortfolioPerformance"), TEXT("Performance"))->OnClicked.AddUniqueDynamic(this, &UPCSPDemoHUDWidgetBase::TogglePerformance);
+	AddButton(EvaluationButtons[0], TEXT("EvalPersona"), TEXT("1. Persona effect"))->OnClicked.AddUniqueDynamic(this, &UPCSPDemoHUDWidgetBase::EvaluatePersona);
+	AddButton(EvaluationButtons[1], TEXT("EvalArchitecture"), TEXT("2. Execution"))->OnClicked.AddUniqueDynamic(this, &UPCSPDemoHUDWidgetBase::EvaluateArchitecture);
+	AddButton(EvaluationButtons[2], TEXT("EvalInference"), TEXT("3. Inference"))->OnClicked.AddUniqueDynamic(this, &UPCSPDemoHUDWidgetBase::EvaluateInference);
+	AddButton(EvaluationButtons[3], TEXT("EvalCount"), TEXT("NPCs"))->OnClicked.AddUniqueDynamic(this, &UPCSPDemoHUDWidgetBase::EvaluationCount);
+	AddButton(EvaluationButtons[4], TEXT("EvalSeed"), TEXT("Seed"))->OnClicked.AddUniqueDynamic(this, &UPCSPDemoHUDWidgetBase::EvaluationSeed);
+	AddButton(VariantButtons[0], TEXT("PerfPCSP"), TEXT("PCSP / Persona"))->OnClicked.AddUniqueDynamic(this, &UPCSPDemoHUDWidgetBase::EvaluationVariant0);
+	AddButton(VariantButtons[1], TEXT("PerfBT"), TEXT("Needs heuristic"))->OnClicked.AddUniqueDynamic(this, &UPCSPDemoHUDWidgetBase::EvaluationVariant1);
+	AddButton(VariantButtons[2], TEXT("PerfNoPersona"), TEXT("No Persona"))->OnClicked.AddUniqueDynamic(this, &UPCSPDemoHUDWidgetBase::EvaluationVariant2);
 }
 
 void UPCSPDemoHUDWidgetBase::CycleSky()
@@ -694,170 +697,129 @@ void UPCSPDemoHUDWidgetBase::HandleWorldClickSurfaceClicked()
 
 void UPCSPDemoHUDWidgetBase::RefreshPortfolioView()
 {
-	if (!PortfolioCanvas) { return; }
-	// Work in physical pixels. The old 1920-wide authored canvas reduced 15 pt
-	// labels to ~8 pixels in a 1024-wide viewport. Preserve legible type on resize.
-	const float DPI = FMath::Max(0.1f, UWidgetLayoutLibrary::GetViewportScale(this));
+	if (!PortfolioCanvas || !DemoController) { return; }
 	const FVector2D Pixels = UWidgetLayoutLibrary::GetViewportSize(this);
+	const FCanalLayout L(Pixels);
+	const float DPI = FMath::Max(.1f, UWidgetLayoutLibrary::GetViewportScale(this));
+	const float Unit = L.Scale / DPI;
 	CastChecked<UCanvasPanelSlot>(PortfolioCanvas->Slot)->SetSize(Pixels / DPI);
-	HudStyle::SetFontSize(*SelectedEvidence, FMath::RoundToInt(15.f / DPI));
-	HudStyle::SetFontSize(*PinnedEvidence, FMath::RoundToInt(15.f / DPI));
-	HudStyle::SetFontSize(*PortfolioStatus, FMath::RoundToInt(16.f / DPI));
-	const float Width = FMath::Clamp(Pixels.X * 0.29f, 280.f, 370.f);
-	const float Height = FMath::Clamp(Pixels.Y - 136.f, 180.f, 680.f);
-	const float PerfWidth = FMath::Min(Pixels.X - 40.f, 1100.f);
-	const float PerfX = (Pixels.X - PerfWidth) * 0.5f;
-	const auto* Eval = GetGameInstance()->GetSubsystem<UPCSPEvaluationSubsystem>();
-	auto Place = [DPI](UWidget* Widget, const FVector2D Position, const FVector2D Size)
+	auto Place = [Unit](UWidget* Widget, FVector2D Position, FVector2D Size, bool Show = true)
 	{
-		if (UCanvasPanelSlot* Slot = Cast<UCanvasPanelSlot>(Widget->Slot))
-		{
-			Slot->SetPosition(Position / DPI);
-			Slot->SetSize(Size / DPI);
-		}
+		Widget->SetVisibility(Show ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+		if (!Show) { return; }
+		auto* Slot = CastChecked<UCanvasPanelSlot>(Widget->Slot);
+		Slot->SetPosition(Position * Unit);
+		Slot->SetSize(Size * Unit);
 	};
-	const bool Street = DemoController && DemoController->InStreet();
-	const bool UseCanal = DemoController && !bShowPerformance && !bShowDetails;
-	const FCanalLayout Layout(Pixels);
-	PortfolioStatus->SetRenderOpacity(UseCanal ? 0.f : 1.f);
-	const bool Compact = Pixels.X < 990.f;
-	const float Cell = FMath::Min(139.f, float(Pixels.X) * .175f);
-	const float MastWidth = FMath::Min(468.f, float(Pixels.X) - 3*Cell - 48.f);
-	const TCHAR* Times[] = {TEXT("Day"),TEXT("Morning"),TEXT("Sunset"),TEXT("Night")};
-	const TCHAR* Skies[] = {TEXT("Auto"),TEXT("Clear"),TEXT("Rain"),TEXT("Snow")};
-	HudStyle::SetFontSize(*PortfolioStatus, FMath::RoundToInt((Compact ? 11.f : 13.f) / DPI));
-	Place(PortfolioStatus, {69.f, 22.f}, {MastWidth-54.f, 31.f});
-	PortfolioStatus->SetClipping(EWidgetClipping::ClipToBounds);
-	for (UWidget* Widget : PortfolioCanvas->GetAllChildren())
+	auto Caption = [](UButton* Button, const FString& Value)
 	{
-		const FName Name = Widget->GetFName();
-		if (Name == TEXT("Masthead"))
+		auto* Text = CastChecked<UTextBlock>(Button->GetContent());
+		if (Text->GetText().ToString() != Value) { Text->SetText(FText::FromString(Value)); }
+	};
+
+	const bool Street = DemoController->InStreet();
+	const bool Performance = !Street && bShowPerformance;
+	const bool Details = !Street && !Performance && bShowDetails;
+	const TCHAR* Times[] = {TEXT("Day"), TEXT("Morning"), TEXT("Sunset"), TEXT("Night")};
+	const TCHAR* Skies[] = {TEXT("Auto"), TEXT("Clear"), TEXT("Rain"), TEXT("Snow")};
+	Caption(CanalControls[0], Times[DemoController->TimePreset]);
+	Caption(CanalControls[1], Skies[DemoController->WeatherPreset]);
+	Caption(CanalControls[2], Street ? TEXT("Return") : TEXT("Walk"));
+	for (int32 I=0; I<3; ++I) { Place(CanalControls[I], L.ButtonOrigin(I), L.ButtonSize(I)); }
+
+	DockButtons[0]->SetIsEnabled(AgentSnapshot.PersonaId > 0);
+	DockButtons[1]->SetIsEnabled(HasPinnedComparison());
+	Caption(DockButtons[2], DemoController->IsThirdPersonCameraActive() ? TEXT("Free view") : TEXT("Follow"));
+	Caption(DockButtons[3], bShowDetails ? TEXT("Overview") : TEXT("Details"));
+	Caption(DockButtons[4], Performance ? TEXT("Back") : TEXT("Performance"));
+	for (int32 I=0; I<5; ++I) { Place(DockButtons[I], L.DockButton(I), L.DockButtonSize(), !Street); }
+
+	const auto* Eval = GetGameInstance()->GetSubsystem<UPCSPEvaluationSubsystem>();
+	Place(PerformanceBackground, {L.ReportX(), L.Top}, {L.ReportWidth, L.ReportHeight()}, Performance);
+	const int32 Variants = Eval ? L.VariantCells(Eval->Axis) : 0;
+	for (int32 I=0; I<5; ++I)
+	{
+		Place(EvaluationButtons[I], L.Cell(I,5), L.CellSize(5), Performance && Eval);
+	}
+	for (int32 I=0; I<3; ++I)
+	{
+		Place(VariantButtons[I], L.Cell(I,Variants), L.CellSize(Variants), Performance && Eval && I<Variants);
+	}
+	if (Performance && Eval)
+	{
+		Caption(EvaluationButtons[3], FString::Printf(TEXT("NPCs   %d"), Eval->Count));
+		Caption(EvaluationButtons[4], FString::Printf(TEXT("Seed   %d"), Eval->Seed));
+		for (int32 I=0; I<Variants; ++I)
 		{
-			Widget->SetVisibility(UseCanal ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
-			Place(Widget, {20,12}, {MastWidth,42});
-		}
-		const TCHAR* Controls[] = {TEXT("Clock"),TEXT("Forecast"),TEXT("Street")};
-		for (int32 I=0; I<3; ++I)
-		{
-			if (Name != Controls[I] || !DemoController) { continue; }
-			// Keep UMG's buttons and input bindings underneath the custom Slate art.
-			auto* Button = CastChecked<UButton>(Widget);
-			CanalControls[I] = Button;
-			const bool HiddenBrush = Button->GetStyle().Normal.DrawAs == ESlateBrushDrawType::NoDrawType;
-			if (UseCanal && !HiddenBrush)
-			{
-				FButtonStyle Style = Button->GetStyle();
-				Style.Normal.DrawAs = Style.Hovered.DrawAs = Style.Pressed.DrawAs = ESlateBrushDrawType::NoDrawType;
-				Button->SetStyle(Style);
-			}
-			else if (!UseCanal && HiddenBrush) { StyleCameraButton(*Button); }
-			if (UseCanal) { Place(Widget, Layout.ButtonOrigin(I)*Layout.Scale, Layout.ButtonSize(I)*Layout.Scale); }
-			else { Place(Widget, {Pixels.X - 14.f - (3-I)*Cell,12}, {Cell-6,42}); }
-			auto* Label = CastChecked<UTextBlock>(Button->GetContent());
-			Label->SetRenderOpacity(UseCanal ? 0.f : 1.f);
-			const FString Value = I == 0 ? Times[DemoController->TimePreset] :
-				I == 1 ? Skies[DemoController->WeatherPreset] : Street ? TEXT("Return") : TEXT("Walk");
-			Label->SetText(FText::FromString(Value));
-			Label->SetRenderTranslation(FVector2D(13.f/DPI,0));
-			Label->SetColorAndOpacity(FSlateColor(I==2 ? HudStyle::Accent : HudStyle::TextPrimary));
-		}
-		if (UBorder* Card = Cast<UBorder>(Widget)) { Card->SetPadding(FMargin(18.f / DPI)); }
-		if (UButton* Button = Cast<UButton>(Widget))
-		{
-			if (UTextBlock* Caption = Cast<UTextBlock>(Button->GetContent()))
-			{
-				HudStyle::SetFontSize(*Caption, FMath::RoundToInt((Compact ? 10.f : 12.f) / DPI));
-			}
-		}
-		if (Name == TEXT("SelectedEvidenceCard") || Name == TEXT("PinnedEvidenceCard"))
-		{
-			const bool bPinned = Name == TEXT("PinnedEvidenceCard");
-			const float RightHeight = bShowDetails ? Height : FMath::Min(Height, Pixels.Y - 336.f);
-			Place(Widget, {bPinned ? Pixels.X - Width - 20.f : 20.f, 64.f},
-				{Width, bPinned ? (!HasPinnedComparison() && !bShowDetails ? FMath::Min(RightHeight, 250.f) : RightHeight) : Height});
-			const bool Show = bShowDetails || (!Street && (bPinned ? HasPinnedComparison() : AgentSnapshot.PersonaId>0));
-			Widget->SetVisibility(!bShowPerformance && Show ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
-		}
-		if (Name == TEXT("PerformanceBackground"))
-		{
-			Place(Widget, {PerfX, 64.f}, {PerfWidth, Pixels.Y - 136.f});
-			Widget->SetVisibility(bShowPerformance ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
-		}
-		const TCHAR* ModeButtons[] = {TEXT("PerfPCSP"), TEXT("PerfBT"), TEXT("PerfNoPersona")};
-		for (int32 Index = 0; Index < 3; ++Index)
-		{
-			if (Name == ModeButtons[Index])
-			{
-				const float ButtonWidth = (PerfWidth - 60.f) / 3.f;
-				Place(Widget, {PerfX + 20.f + Index * (ButtonWidth + 10.f), 124.f}, {ButtonWidth, 32.f});
-				Widget->SetVisibility(bShowPerformance && (Index < Eval->VariantCount() || Eval->Axis == 2) ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
-				if (auto* Button = Cast<UButton>(Widget))
-				{
-					CastChecked<UTextBlock>(Button->GetContent())->SetText(FText::FromString(Eval->Axis == 2 && Index == 2
-						? TEXT("Stop & replay fixed inputs") : TEXT("Restart: ") + UPCSPEvaluationSubsystem::VariantName(Eval->Axis, Index)));
-				}
-			}
-		}
-		const TCHAR* EvalButtons[] = {TEXT("EvalPersona"), TEXT("EvalArchitecture"), TEXT("EvalInference"), TEXT("EvalCount"), TEXT("EvalSeed")};
-		for (int32 Index = 0; Index < 5; ++Index)
-		{
-			if (Name == EvalButtons[Index])
-			{
-				const float ButtonWidth = (PerfWidth - 60.f) / 5.f;
-				Place(Widget, {PerfX + 20.f + Index * (ButtonWidth + 5.f), 80.f}, {ButtonWidth, 32.f});
-				Widget->SetVisibility(bShowPerformance ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
-				if (Index >= 3)
-				{
-					auto* Caption = CastChecked<UTextBlock>(CastChecked<UButton>(Widget)->GetContent());
-					Caption->SetText(FText::FromString(FString::Printf(TEXT("%s: %d"), Index == 3 ? TEXT("NPCs") : TEXT("Seed"), Index == 3 ? Eval->Count : Eval->Seed)));
-				}
-			}
-		}
-		const TCHAR* Buttons[] = {TEXT("PortfolioPin"), TEXT("PortfolioClear"), TEXT("PortfolioCamera"), TEXT("PortfolioDetails"), TEXT("PortfolioPerformance")};
-		for (int32 Index = 0; Index < 5; ++Index)
-		{
-			if (Name == Buttons[Index])
-			{
-				const float W = FMath::Min(144.f, (float(Pixels.X)-32)/5.f);
-				Place(Widget, {Pixels.X*.5f + (Index-2.5f)*W+3, Pixels.Y-56}, {W-6,38});
-				Widget->SetVisibility(Street && !bShowPerformance && !bShowDetails ? ESlateVisibility::Collapsed : ESlateVisibility::Visible);
-				Widget->SetIsEnabled(Index==0 ? AgentSnapshot.PersonaId>0 : Index!=1 || HasPinnedComparison());
-			}
+			Caption(VariantButtons[I], Eval->Axis == 2 && I == 2 ? TEXT("Stop & replay fixed inputs")
+				: TEXT("Restart   /   ") + UPCSPEvaluationSubsystem::VariantName(Eval->Axis, I));
 		}
 	}
-	// Keep legacy Blueprint bindings alive, but use one responsive presentation
-	// for both the comparison and diagnostics views.
+
+	// Keep Blueprint bindings alive without painting the old cards.
 	for (UWidget* Widget : CastChecked<UCanvasPanel>(GetRootWidget())->GetAllChildren())
 	{
-		if (Widget == PortfolioCanvas) { continue; }
-		Widget->SetVisibility(ESlateVisibility::Collapsed);
-		for (const TCHAR* Retired : RetiredHudPanels)
-		{
-			if (Widget->GetClass()->GetName() == Retired) { Widget->SetVisibility(ESlateVisibility::Collapsed); }
-		}
+		if (Widget != PortfolioCanvas) { Widget->SetVisibility(ESlateVisibility::Collapsed); }
 	}
-	const FString Mode = UPCSPPolicySubsystem::GetPolicyMode() == EPCSPPolicyMode::BTOnly
-		? TEXT("Needs heuristic / ONNX off") : UPCSPPolicySubsystem::PolicyModeName(UPCSPPolicySubsystem::GetPolicyMode());
-	PortfolioStatus->SetText(FText::FromString(FString::Printf(
-		TEXT("VICTORIA    /    %d%s    %s"), RunSnapshot.AgentCount, Compact ? TEXT("") : TEXT(" residents    /"), *Mode)));
-	auto Evidence = [](const FPCSPHudAgentSnapshot& Snapshot, const FString& Heading)
+
+	auto UpdateCard = [&](FPCSPResidentCard& Card, const FPCSPHudAgentSnapshot& Snapshot, bool Pinned)
 	{
+		const bool Show = !Street && !Performance && (Pinned ? !Details && HasPinnedComparison()
+			: Details || Snapshot.PersonaId > 0);
+		// Follow the wrapped content's desired height from the previous layout
+		// pass. Long histories scroll before they reach the chart or dock.
+		const float Limit = Pinned ? L.PinnedHeight() : L.CardHeight();
+		const float Natural = Card.Frame->GetDesiredSize().Y / Unit;
+		const float Height = Details && Snapshot.PersonaId > 0 ? Limit
+			: FMath::Clamp(Natural, Snapshot.PersonaId > 0 ? 340.f : 238.f, Limit);
+		Place(Card.Frame, {Pinned ? L.Right() : L.Margin, L.Top}, {L.Rail, Height}, Show);
+		if (!Show) { return; }
+		const bool HasNeeds = Details && Snapshot.PersonaId > 0;
+		Card.Frame->SetPadding(FMargin(23*Unit,(HasNeeds ? 277 : 72)*Unit,19*Unit,16*Unit));
+		if (Card.PreviousResident != Snapshot.StableIndex)
+		{
+			Card.Scroll->ScrollToStart();
+			Card.PreviousResident = Snapshot.StableIndex;
+		}
+		auto Section = [Unit](UTextBlock* Text, const FString& Value, int32 Size)
+		{
+			Text->SetVisibility(Value.IsEmpty() ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
+			if (Value.IsEmpty()) { return; }
+			const int32 Points = FMath::Max(1,FMath::RoundToInt(Size*Unit));
+			if (Text->GetFont().Size != Points) { HudStyle::SetFontSize(*Text,Points); }
+			if (Text->GetText().ToString() != Value) { Text->SetText(FText::FromString(Value)); }
+		};
 		if (Snapshot.PersonaId <= 0)
 		{
-			return Heading + TEXT("\n\nSelect an NPC with a click or Tab.\n\nPin its evidence, then select another NPC to compare persona and decision history.\n\nPinned evidence is a frozen snapshot.");
+			Section(Card.Action, TEXT("Select a resident"), 17);
+			Section(Card.Target, TEXT("Click a resident or press Tab to see their needs, destination and recent decisions."), 14);
+			Section(Card.Portrait, TEXT("Pin saves a snapshot for comparison in Overview."), 14);
+			Section(Card.History, {}, 13);
+			Section(Card.Note, {}, 12);
+			return;
 		}
+
+		auto ActionName = [](EPCSPActionType Action)
+		{
+			return FName::NameToDisplayString(UPCSPAgentDebugViewModel::ActionDisplayName(Action), false);
+		};
 		const FString Phase = Snapshot.bMassEntity
 			? Snapshot.bMoving ? TEXT("Walking") : Snapshot.bInteracting ? TEXT("Interacting") : TEXT("Choosing a target")
 			: Snapshot.bAffordanceReserved ? TEXT("Reserved / executing") : TEXT("Choosing a target");
-		FString Result = FString::Printf(TEXT("%s\nNPC #%04d  /  PERSONA #%03d\n\n%s\n\nNOW  /  %s\n%s"),
-			*Heading, Snapshot.StableIndex, Snapshot.PersonaId, *Snapshot.PersonaText,
-			*UPCSPAgentDebugViewModel::ActionDisplayName(Snapshot.DesiredAction), *Phase);
-		if (Snapshot.DistanceToTarget >= 0.f) { Result += FString::Printf(TEXT("  /  %.1f m remaining"), Snapshot.DistanceToTarget / 100.f); }
-		if (Snapshot.CurrentZoneTag.IsValid()) { Result += TEXT("\nTarget  ") + ZoneTagLeaf(Snapshot.CurrentZoneTag); }
-		Result += TEXT("\n\nRECENT HISTORY  /  oldest to newest\n");
-		if (Snapshot.RecentEvents.IsEmpty()) { Result += TEXT("Waiting for the first recorded decision.\n"); }
-		// Collapse consecutive repeats, retaining their time range and count. Do
-		// not mislabel a Mass decision as a completed interaction.
+		FString Target = Phase;
+		if (Snapshot.DistanceToTarget >= 0.f) { Target += FString::Printf(TEXT("   /   %.1f m remaining"), Snapshot.DistanceToTarget / 100.f); }
+		if (Snapshot.CurrentZoneTag.IsValid()) { Target += TEXT("\nTarget   ") + ZoneTagLeaf(Snapshot.CurrentZoneTag); }
+		Section(Card.Action, ActionName(Snapshot.DesiredAction), 18);
+		Section(Card.Target, Target, 14);
+		FString Description = Snapshot.PersonaText;
+		if (Snapshot.bMassEntity)
+		{
+			// The legacy card combines action and biography in one string.
+			Description.RemoveFromStart(UPCSPAgentDebugViewModel::ActionDisplayName(Snapshot.DesiredAction) + TEXT("  |  "));
+		}
+		Section(Card.Portrait, FString::Printf(TEXT("Persona #%03d   /   %s"),Snapshot.PersonaId,*Description), 14);
+
+		// Consecutive repeats share one row. Mass entries are decisions, not completions.
 		TArray<FString> Rows;
 		for (int32 First = 0; First < Snapshot.RecentEvents.Num();)
 		{
@@ -868,42 +830,20 @@ void UPCSPDemoHUDWidgetBase::RefreshPortfolioView()
 				&& Snapshot.RecentEvents[Last + 1].EventType == Entry.EventType) { ++Last; }
 			FString Row = FString::Printf(TEXT("%.1fs"), Entry.TimeSeconds);
 			if (Last > First) { Row += FString::Printf(TEXT(" - %.1fs  (x%d)"), Snapshot.RecentEvents[Last].TimeSeconds, Last - First + 1); }
-			Row += TEXT("\n") + UPCSPAgentDebugViewModel::ActionDisplayName(Entry.Action);
+			Row += TEXT("    ") + ActionName(Entry.Action);
 			if (!Snapshot.bMassEntity) { Row += TEXT(" / ") + UPCSPAgentDebugViewModel::EventDisplayName(Entry.EventType); }
 			Rows.Add(Row);
 			First = Last + 1;
 		}
-		for (int32 Index = FMath::Max(0, Rows.Num() - 6); Index < Rows.Num(); ++Index) { Result += TEXT("\n") + Rows[Index] + TEXT("\n"); }
-		Result += Snapshot.bMassEntity ? TEXT("\nDecision samples; completion is shown in NOW.") : TEXT("\nRecorded decision and interaction events.");
-		Result += TEXT("\nScroll for the full visible record.");
-		return Result;
+		FString History = Snapshot.bMassEntity ? TEXT("Sampled decisions   /   oldest first\n") : TEXT("Recent history   /   oldest first\n");
+		if (Rows.IsEmpty()) { History += TEXT("\nWaiting for the first decision."); }
+		for (int32 I=FMath::Max(0,Rows.Num()-6); I<Rows.Num(); ++I) { History += TEXT("\n") + Rows[I]; }
+		Section(Card.History, History, 13);
+		Section(Card.Note, Snapshot.bMassEntity ? TEXT("A decision can still be in progress.")
+			: TEXT("Recorded decisions and interactions."), 12);
 	};
-	SelectedEvidence->SetText(FText::FromString(Evidence(AgentSnapshot, TEXT("SELECTED  /  LIVE"))));
-	PinnedEvidence->SetText(FText::FromString(Evidence(PinnedSnapshot, HasPinnedComparison()
-		? FString::Printf(TEXT("PINNED  /  at %.1fs"), PinnedAtSeconds) : FString(TEXT("COMPARE PERSONAS")))));
-	if (bShowDetails)
-	{
-		FString Needs = TEXT("SELECTED / NEEDS & TARGET\n\n");
-		const TCHAR* Labels[] = {TEXT("Hunger"), TEXT("Sleep"), TEXT("Social"), TEXT("Leisure"),
-			TEXT("Hygiene"), TEXT("Fitness"), TEXT("Work"), TEXT("Learning")};
-		for (int32 Index = 0; Index < FMath::Min(8, AgentSnapshot.Needs.Num()); ++Index)
-		{
-			Needs += FString::Printf(TEXT("%s   %.0f%%\n"), Labels[Index], AgentSnapshot.Needs[Index] * 100.f);
-		}
-		Needs += TEXT("\nLower values indicate greater need.\n\n");
-		Needs += FString::Printf(TEXT("Target slots   %d / %d\nNearby NPCs   %d\n\n"),
-			AgentSnapshot.ZoneOccupancy, AgentSnapshot.ZoneCapacity, AgentSnapshot.NearbyCount);
-		SelectedEvidence->SetText(FText::FromString(Needs + Evidence(AgentSnapshot, TEXT("PERSONA & HISTORY"))));
-		FString Population = FString::Printf(TEXT("POPULATION / LIVE\n%d NPCs  /  %d zones\n\nCURRENT ACTIONS\n"), RunSnapshot.AgentCount, RunSnapshot.ZoneCount);
-		for (const FPCSPHudDistributionEntry& Entry : RunSnapshot.CurrentActionDistribution)
-		{
-			Population += FString::Printf(TEXT("\n%s\n%d NPCs  /  %.0f%%\n"), *Entry.Label, Entry.Count, Entry.Fraction * 100.f);
-		}
-		Population += TEXT("\nDetails / Back returns to your comparison.");
-		PinnedEvidence->SetText(FText::FromString(Population));
-	}
-	// Detailed population bars are painted in the right card, using all actions.
-	PinnedEvidence->SetVisibility(bShowDetails ? ESlateVisibility::Collapsed : ESlateVisibility::Visible);
+	UpdateCard(SelectedEvidence, AgentSnapshot, false);
+	UpdateCard(PinnedEvidence, PinnedSnapshot, true);
 }
 
 void UPCSPDemoHUDWidgetBase::ToggleThirdPersonCamera()
@@ -1203,9 +1143,9 @@ void UPCSPDemoHUDWidgetBase::ApplyDefaultPresentation()
  */
 bool UPCSPDemoHUDWidgetBase::IsPolicyBadgeVisible() const
 {
-	if (PortfolioStatus && PortfolioCanvas && PortfolioCanvas->IsVisible())
+	if (PortfolioCanvas && PortfolioCanvas->IsVisible())
 	{
-		return !PortfolioStatus->GetText().IsEmpty();
+		return IsVisible() && DemoController && CanalControls[0] != nullptr;
 	}
 	// The chip is the text block's parent border; both must be visible for the
 	// badge to actually reach the screen.
@@ -1366,7 +1306,7 @@ int32 UPCSPDemoHUDWidgetBase::NativePaint(const FPaintArgs& Args,
 	int32 MaxLayer = Super::NativePaint(Args, AllottedGeometry, MyCullingRect,
 		OutDrawElements, LayerId, InWidgetStyle, bParentEnabled);
 	MaxLayer = PaintAnalytics(AllottedGeometry, OutDrawElements, MaxLayer);
-	if (bShowPerformance) { return MaxLayer; }
+	if (bShowPerformance || (DemoController && DemoController->InStreet())) { return MaxLayer; }
 
 	FVector2D Anchor;
 	if (!GetSelectionMarkerAnchor(Anchor)) { return MaxLayer; }
@@ -1384,7 +1324,7 @@ int32 UPCSPDemoHUDWidgetBase::NativePaint(const FPaintArgs& Args,
 		Anchor + FVector2D(0.f, -44.f), Anchor + FVector2D(0.f, -8.f) };
 
 	// Dark pass underneath: the district has both bright plazas and dark interiors,
-	// and a single green stroke disappears into one of them.
+	// and a single light stroke disappears into one of them.
 	const FLinearColor Shadow(0.f, 0.f, 0.f, 0.55f);
 	FSlateDrawElement::MakeLines(OutDrawElements, MaxLayer + 1, Geometry, Head,
 		ESlateDrawEffect::None, Shadow, true, 9.f);

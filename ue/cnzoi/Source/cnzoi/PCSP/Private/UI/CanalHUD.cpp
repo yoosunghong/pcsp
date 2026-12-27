@@ -3,92 +3,17 @@
 #include "PCSPDemoPlayerController.h"
 #include "Inference/PCSPPolicySubsystem.h"
 #include "Blueprint/WidgetLayoutLibrary.h"
-#include "Brushes/SlateRoundedBoxBrush.h"
+#include "CanalPainter.h"
 #include "Components/Button.h"
 #include "Components/TextBlock.h"
 #include "GameFramework/Pawn.h"
-#include "Fonts/FontMeasure.h"
-#include "Framework/Application/SlateApplication.h"
-#include "Rendering/DrawElements.h"
-#include "Styling/CoreStyle.h"
+#include "Sim/PCSPEvaluationSubsystem.h"
+#include "Engine/GameInstance.h"
 
 namespace CanalHUD
 {
-using V = FVector2D;
-using Color = FLinearColor;
-const Color Ink(.011f,.008f,.025f,.82f);
-const Color Ivory(.98f,.94f,1.f);
-const Color Lilac(.76f,.48f,1.f,.86f);
-const Color Rim(.76f,.65f,.87f,.68f);
-
-struct FPainter
+struct FStreetPainter : FPainter
 {
-    const FGeometry& Geometry;
-    FSlateWindowElementList& Elements;
-    int32 Base;
-    float Unit;
-
-    FPaintGeometry Rect(V Pos, V Size) const
-    {
-        return Geometry.ToPaintGeometry(Size * Unit, FSlateLayoutTransform(Pos * Unit));
-    }
-
-    void Panel(V Pos, V Size, float Radius, Color Fill, Color Edge, float Border=1, int32 Z=2) const
-    {
-        const FSlateRoundedBoxBrush Brush(Fill, Radius*Unit, Edge, Border*Unit);
-        FSlateDrawElement::MakeBox(Elements, Base+Z, Rect(Pos, Size), &Brush, ESlateDrawEffect::None, Fill);
-    }
-
-    void Glow(V Pos, V Size, float Strength=1) const
-    {
-        for (int32 I=5; I>0; --I)
-        {
-            const float Offset = I*2.f;
-            Panel(Pos-V(Offset,Offset), Size+V(2*Offset,2*Offset), Size.Y*.5+Offset,
-                Color(.44f,.15f,1.f,Strength*.015f), Color(.51f,.2f,1.f,Strength*.055f), Offset, 1);
-        }
-    }
-
-    void Line(TArray<V> Path, Color Tint=Ivory, float Weight=1.4f, int32 Z=5) const
-    {
-        for (V& Point : Path) { Point *= Unit; }
-        FSlateDrawElement::MakeLines(Elements, Base+Z, Geometry.ToPaintGeometry(),
-            Path, ESlateDrawEffect::None, Tint, true, Weight*Unit);
-    }
-
-    void Arc(V Centre, float Radius, Color Tint, float Weight=1.2f, float Start=0, float Span=360) const
-    {
-        TArray<V> Path;
-        const int32 Steps = FMath::Max(12, FMath::CeilToInt(Radius*Span/200.f));
-        for (int32 I=0; I<=Steps; ++I)
-        {
-            const float A = FMath::DegreesToRadians(Start+Span*I/Steps);
-            Path.Add(Centre+V(FMath::Cos(A), FMath::Sin(A))*Radius);
-        }
-        Line(MoveTemp(Path), Tint, Weight);
-    }
-
-    void Label(V Centre, const FString& Text, float Size=14.6f, Color Tint=Ivory) const
-    {
-        const auto Font = FCoreStyle::GetDefaultFontStyle(TEXT("Regular"), FMath::Max(1,FMath::RoundToInt(Size*Unit)));
-        const auto Measure = FSlateApplication::Get().GetRenderer()->GetFontMeasureService();
-        const V Extent(Measure->Measure(Text, Font));
-        FSlateDrawElement::MakeText(Elements, Base+6,
-            Geometry.ToPaintGeometry(Extent, FSlateLayoutTransform(Centre*Unit - Extent*.5)),
-            Text, Font, ESlateDrawEffect::None, Tint);
-    }
-
-    void Star(V C, float R, float Degrees, Color Tint) const
-    {
-        TArray<V> Points;
-        for (int I=0; I<=8; ++I)
-        {
-            const float A = FMath::DegreesToRadians(Degrees + I*45.f);
-            Points.Add(C + V(FMath::Cos(A), FMath::Sin(A)) * (I%2 ? .30f*R : R));
-        }
-        Line(MoveTemp(Points), Tint, 1.4f);
-    }
-
     void Mast(int32 Residents, const FString& Policy) const
     {
         const bool Long = Policy.Len() > 12;
@@ -146,8 +71,8 @@ struct FPainter
         const V Pos=L.ButtonOrigin(I), Size=L.ButtonSize(I);
         const V C=Pos+V(34,24.5);
         if (Active || Hover) { Glow(Pos,Size,Hover ? 1.25f : .77f); }
-        Panel(Pos,Size,24.5,Hover ? Color(.15f,.085f,.24f,.93f) :
-            Active ? Color(.081f,.049f,.16f,.84f) : Ink, Active || Hover ? Lilac : Rim,1.1f);
+        Panel(Pos,Size,24.5,Hover ? Hovered :
+            Active ? Selected : Ink, Active || Hover ? Lilac : Rim,1.1f);
         if (I==0)
         {
             Arc(C,6, Ivory);
@@ -236,17 +161,68 @@ struct FPainter
         }
     }
 
+    void DockItem(const FCanalLayout& L, int32 I, const UButton& Button, bool Active) const
+    {
+        const V P = L.DockButton(I);
+        const bool Enabled = Button.GetIsEnabled();
+        const bool Hover = Enabled && (Button.IsHovered() || Button.HasKeyboardFocus());
+        const Color Tint = !Enabled ? Color(.50f,.45f,.61f,.68f) : Active ? Highlight : Ivory;
+        if (I) { Line({P+V(0,11),P+V(0,35)},Rule,1); }
+        if (Active || Hover)
+        {
+            Panel(P+V(5,1), {172,44}, 22, Hover ? Hovered : Selected, Active ? Lilac : Rim, 1, 3);
+        }
+        const FString Text = CastChecked<UTextBlock>(Button.GetContent())->GetText().ToString();
+        const V C = P+V(75-Text.Len()*4,23);
+        switch (I)
+        {
+        case 0: // Push pin
+            Line({C+V(-6,-9),C+V(6,-9),C+V(4,-6),C+V(4,0),C+V(8,4),C+V(-8,4),
+                C+V(-4,0),C+V(-4,-6),C+V(-6,-9)},Tint);
+            Line({C+V(0,4),C+V(0,11)},Tint);
+            break;
+        case 1:
+            Arc(C,10,Tint);
+            Line({C-V(4,4),C+V(4,4)},Tint);
+            Line({C+V(4,-4),C+V(-4,4)},Tint);
+            break;
+        case 2:
+            Arc(C,8,Tint);
+            Arc(C,3,Tint);
+            for (int K=0; K<4; ++K)
+            {
+                const V D = V(1,0).GetRotated(K*90);
+                Line({C+D*7,C+D*12},Tint);
+            }
+            break;
+        case 3:
+            for (int K=-1; K<=1; ++K)
+            {
+                Line({C+V(-5,K*7),C+V(10,K*7)},Tint,1.6f);
+                Arc(C+V(-10,K*7),1,Tint);
+            }
+            break;
+        case 4:
+            Line({C+V(-11,1),C+V(-6,1),C+V(-3,-9),C+V(2,9),C+V(6,-2),C+V(8,1),C+V(12,1)},Tint,1.8f);
+            break;
+        }
+        Label(P+V(108,23),Text,14,Tint,.5f,122);
+    }
+
+    void Tab(const UButton& Button, V Pos, V Size, bool Active) const
+    {
+        const bool Hover = Button.IsHovered() || Button.HasKeyboardFocus();
+        if (Active) { Glow(Pos,Size,.65f); }
+        Panel(Pos,Size,Size.Y*.5f,Hover ? Hovered : Active ? Selected : Ink,
+            Hover || Active ? Lilac : Rim,1.1f);
+        Label(Pos+Size*.5,CastChecked<UTextBlock>(Button.GetContent())->GetText().ToString(),
+            14,Active ? Highlight : Ivory,.5f,Size.X-24);
+    }
+
     void Keys(const FCanalLayout& L) const
     {
         const float X=(L.Width-1026)*.5f+7, Y=L.Height-81;
-        Glow({X,Y},{1026,48},.92f);
-        Panel({X,Y},{1026,48},24,Ink,Lilac,1.35f);
-        for (float Edge : {X, X+1026})
-        {
-            Glow({Edge-5,Y+19},{10,10},1.55f);
-            Star({Edge,Y+24},7,0,Lilac);
-            Line({{Edge-14,Y+24},{Edge+14,Y+24}},Lilac,1);
-        }
+        Ribbon({X,Y},1026,48);
         auto Key=[&](float Left, float W, const TCHAR* Text)
         {
             Panel({X+Left,Y+10},{W,27},8,Color(.02f,.014f,.035f,.62f),Ivory,1.15f,4);
@@ -270,7 +246,7 @@ int32 UPCSPDemoHUDWidgetBase::PaintCanal(const FGeometry& Geometry, FSlateWindow
 {
     const FCanalLayout L(UWidgetLayoutLibrary::GetViewportSize(this));
     const float DPI=FMath::Max(.1f,UWidgetLayoutLibrary::GetViewportScale(this));
-    const CanalHUD::FPainter Art{Geometry,Elements,Layer,L.Scale/DPI};
+    const CanalHUD::FStreetPainter Art{{Geometry,Elements,Layer,L.Scale/DPI}};
     const bool Street=DemoController->InStreet();
     Art.Mast(RunSnapshot.AgentCount, UPCSPPolicySubsystem::PolicyModeName(UPCSPPolicySubsystem::GetPolicyMode()));
 
@@ -279,12 +255,36 @@ int32 UPCSPDemoHUDWidgetBase::PaintCanal(const FGeometry& Geometry, FSlateWindow
         const auto* Button=CanalControls[I].Get();
         if (!Button) { continue; }
         const auto* Caption=CastChecked<UTextBlock>(Button->GetContent());
-        Art.Control(L,I,Caption->GetText().ToString(),I==1 && DemoController->WeatherPreset>=2,Button->IsHovered(),Street);
+        Art.Control(L,I,Caption->GetText().ToString(),I==1 && DemoController->WeatherPreset>=2,Button->IsHovered() || Button->HasKeyboardFocus(),Street);
     }
     if (Street)
     {
         Art.Map(L,*DemoController->GetPawn());
         Art.Keys(L);
+    }
+    else
+    {
+        Art.Ribbon(L.Dock(),L.DockWidth,L.DockHeight);
+        const bool Active[] = {HasPinnedComparison(),false,DemoController->IsThirdPersonCameraActive(),
+            bShowDetails && !bShowPerformance,bShowPerformance};
+        for (int32 I=0; I<5; ++I)
+        {
+            Art.DockItem(L,I,*DockButtons[I],Active[I]);
+        }
+        if (bShowPerformance)
+        {
+            const auto* Eval = GetGameInstance()->GetSubsystem<UPCSPEvaluationSubsystem>();
+            if (!Eval) { return Layer+6; }
+            for (int32 I=0; I<5; ++I)
+            {
+                Art.Tab(*EvaluationButtons[I],L.Cell(I,5),L.CellSize(5),I==Eval->Axis);
+            }
+            const int32 Cells = L.VariantCells(Eval->Axis);
+            for (int32 I=0; I<Cells; ++I)
+            {
+                Art.Tab(*VariantButtons[I],L.Cell(I,Cells),L.CellSize(Cells),Eval->bConfigured && I==Eval->Variant);
+            }
+        }
     }
     return Layer+6;
 }

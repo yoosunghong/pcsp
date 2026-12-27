@@ -44,6 +44,32 @@ Use this file to record completed UE5 work, important implementation decisions, 
 - Measured in a separate worktree, because switching the branch of the main
   checkout changes the code under a queued benchmark.
 
+## 2026-12-27 - Shared Canal HUD for the observer and reports
+
+- Moved the Walk palette, typography, line art and ribbon drawing into
+  `Private/UI/CanalPainter.h`. The observer, comparison, Details and
+  Performance views use the same artboard as the street HUD. UMG still
+  handles scrolling, world clicks and all 16 named button callbacks.
+- The observer has a five-button ribbon. Resident cards separate actions
+  from biographies and history. Details keeps needs and target information
+  visible above the scroll area. The activity chart retains category colours
+  and expands to show counts. Performance uses side-by-side CPU and FPS
+  plots on small and large screens. The simulation and exports are unchanged.
+- The first 720p comparison showed the Mass action twice and left unused
+  space under short histories. Removed the legacy prefix only in the new
+  card and sized it to wrapped text, capped above the chart and controls.
+- UE 5.9 Win64 Development editor build passed (`Saved/Logs/pipeline_build_editor.log`,
+  existing Fab dependency warning). The rendered 1,024-resident demo passed
+  selection, pin, clear, follow and policy checks. See `Saved/Logs/HudDemoHD.log`
+  and `Saved/PCSP/Validation/mass_demo_frame_02.png` and `_03.png` at 1920x1080.
+- Short evaluation captures for layout inspection are in `Saved/PCSP/Evaluation/`
+  under `CB7B49E046328D113BF5D89F1AC94036` (persona, 1280x720) and
+  `28697E3C49F483A11028E4813511ED4C` (inference, 1024x576).
+  The graphics-only Canal smoke passed with 1,006 instances and 18 rigs.
+  See `Saved/Canal/Frame1.png`, `Frame3.png` and `Frame7.png`.
+- Captures used offscreen game runs. Packaged mouse and keyboard interaction
+  still needs a hands-on check. See the [controls](docs/guides/canal-cast.md).
+
 ## 2026-12-27 - Authored cast clips, half-size bodies and mouse look
 
 - The three supplied FBX files hold a mesh, a mixamo-named skeleton and

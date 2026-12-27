@@ -16,9 +16,17 @@ Start Play in `Map_PCSPDistrict_Portfolio_Visual`. The rooftop observer and the 
 
 The time and weather controls work independently. The sun, sky fill, fog and nearby lamps fade between settings. Snow settles visually on upward-facing surfaces, leaving wet patches along the rails. The cover follows the preset and clears when the snow ends. Automatic weather retains the 240-second shower loop. Day plus Auto restores the default look.
 
-## Street HUD and sound
+## Observer and street HUD
+
+Click a resident to see their action, destination, persona and recent history. **Pin** freezes the current snapshot. Select a second resident to compare them side by side. Scroll inside each card for longer histories. **Clear pin** removes the snapshot.
+
+**Details** shows eight needs, target occupancy and nearby residents on the left. The district chart expands on the right to show counts and percentages for every active action. **Overview** restores the comparison. **Performance** opens the evaluation controls and CPU and FPS charts. Each restart button starts a fresh world. **Back** closes the report.
+
+The observer and street views share the same controls at the top. **Walk** temporarily hides the observer panels and replaces the bottom controls with movement keys.
 
 The top ribbon shows the live population and policy. Click the time and weather pills to cycle their presets. Return switches to the observer. The compass in the lower left tracks your position on a north-up schematic of the canal, roads and bridges. The gold pointer follows the player. The map uses Victoria's world coordinates and needs updating if the district moves.
+
+## Sound
 
 The game uses the nine saved Sound Waves under `Content/PCSP/Canal/Audio`. No API connection or key is needed for play. Rain follows the same intensity as the precipitation shader. The market murmur follows the nearby crowd, with a 5 Hz update using cached Mass positions. Each grounded stride selects a walking or running shoe sample and a separate cloth swish. Takeoff and landing replace footfalls in the air.
 

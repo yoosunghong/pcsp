@@ -1,175 +1,207 @@
 #include "UI/PCSPDemoHUDWidgetBase.h"
+#include "CanalLayout.h"
+#include "CanalPainter.h"
 #include "PCSPDemoPlayerController.h"
 #include "Sim/PCSPPerfSamplerSubsystem.h"
 #include "Blueprint/WidgetLayoutLibrary.h"
-#include "Rendering/DrawElements.h"
-#include "Styling/CoreStyle.h"
 #include "HAL/IConsoleManager.h"
 #include "Engine/World.h"
 #include "Engine/GameInstance.h"
 
+namespace CanalHUD
+{
+void Resident(const FPainter& Art, V Origin, const FPCSPHudAgentSnapshot& Snapshot,
+	const FString& Status, bool Details)
+{
+	const FString Title = Snapshot.PersonaId > 0 ? FString::Printf(TEXT("Resident #%04d"),Snapshot.StableIndex)
+		: TEXT("Resident details");
+	Art.Heading(Origin,FCanalLayout::Rail,Title,Status);
+	if (!Details || Snapshot.PersonaId <= 0) { return; }
+	const TCHAR* Labels[] = {TEXT("Hunger"), TEXT("Sleep"), TEXT("Social"), TEXT("Leisure"),
+		TEXT("Hygiene"), TEXT("Fitness"), TEXT("Work"), TEXT("Learning")};
+	Art.Label(Origin+V(23,78),TEXT("Needs"),14,Highlight,0);
+	Art.Label(Origin+V(411,78),TEXT("Lower means more urgent"),12,Muted,1);
+	for (int32 I=0; I<FMath::Min(8,Snapshot.Needs.Num()); ++I)
+	{
+		const V P = Origin+V(23+205*(I%2),107+31*(I/2));
+		const float Value = Snapshot.Needs[I];
+		const Color Tint = Value < .25f ? Color(1,.49f,.46f) : Highlight;
+		Art.Label(P,Labels[I],12,Ivory,0);
+		Art.Meter(P+V(77,-3),59,Value,Tint);
+		Art.Label(P+V(181,0),FString::Printf(TEXT("%.0f%%"),Value*100),12,Tint,1);
+	}
+	Art.Label(Origin+V(23,239),FString::Printf(TEXT("Target slots   %d / %d"),Snapshot.ZoneOccupancy,Snapshot.ZoneCapacity),13,Muted,0);
+	Art.Label(Origin+V(411,239),FString::Printf(TEXT("Nearby   %d"),Snapshot.NearbyCount),13,Muted,1);
+	Art.Line({Origin+V(22,261),Origin+V(412,261)},Rule,1);
+}
+
+void Activity(const FPainter& Art, const FCanalLayout& L, const FPCSPHudRunSnapshot& Run, bool Details)
+{
+	const V Origin(L.Right(),Details ? L.Top : L.ActivityY());
+	const float H = Details ? L.CardHeight() : L.ActivityHeight;
+	Art.Panel(Origin,{L.Rail,H},18,Surface,Rim,1.1f);
+	Art.Heading(Origin,L.Rail,TEXT("District activity"),Details ? TEXT("All actions") : TEXT("Live"));
+	const int32 Count = Run.CurrentActionDistribution.Num();
+	const int32 Visible = Details ? Count : FMath::Min(5,Count);
+	const float RowHeight = Details ? FMath::Min(34.f,(H-105)/FMath::Max(1,Count)) : 26.f;
+	auto Row = [&](int32 I, const FString& Label, int32 N, float Fraction, Color Tint)
+	{
+		const V P = Origin+V(23,65+(I+.5f)*RowHeight);
+		Art.Label(P,Label,13,Ivory,0,Details ? 155 : 177);
+		if (Details) { Art.Label(P+V(210,0),FString::FromInt(N),12,Muted,1); }
+		const float Start = Details ? 225 : 189;
+		Art.Meter(P+V(Start,-3),330-Start,Fraction,Tint);
+		Art.Label(P+V(388,0),FString::Printf(TEXT("%.0f%%"),Fraction*100.f),13,Tint,1);
+	};
+	int32 Shown = 0;
+	for (int32 I=0; I<Visible; ++I)
+	{
+		const auto& Entry = Run.CurrentActionDistribution[I];
+		Row(I,FName::NameToDisplayString(Entry.Label,false),Entry.Count,Entry.Fraction,
+			FMath::Lerp(Entry.Color,Ivory,.18f));
+		Shown += Entry.Count;
+	}
+	if (Count > Visible)
+	{
+		const int32 Others = Run.AgentCount - Shown;
+		Row(Visible,TEXT("Other actions"),Others,float(Others)/FMath::Max(1,Run.AgentCount),Muted);
+	}
+	if (!Count) { Art.Label(Origin+V(23,89),TEXT("Waiting for residents..."),13,Muted,0); }
+	if (Details)
+	{
+		Art.Label(Origin+V(23,H-25),FString::Printf(TEXT("%d residents   /   %d zones"),Run.AgentCount,Run.ZoneCount),13,Muted,0);
+	}
+}
+}
+
 int32 UPCSPDemoHUDWidgetBase::PaintAnalytics(const FGeometry& Geometry,
 	FSlateWindowElementList& Elements, int32 Layer) const
 {
-	if (!PortfolioCanvas || !GetWorld()) { return Layer; }
-	const FVector2D Pixels = UWidgetLayoutLibrary::GetViewportSize(this);
-	const float DPI = FMath::Max(0.1f, UWidgetLayoutLibrary::GetViewportScale(this));
-	const FLinearColor White(0.90f, 0.94f, 0.98f);
-	const FLinearColor Muted(0.60f, 0.68f, 0.76f);
-	const FSlateBrush* Brush = FCoreStyle::Get().GetBrush(TEXT("WhiteBrush"));
-	auto Box = [&](float X, float Y, float W, float H, FLinearColor Color)
-	{
-		FSlateDrawElement::MakeBox(Elements, Layer + 1,
-			Geometry.ToPaintGeometry(FVector2D(W, H) / DPI, FSlateLayoutTransform(FVector2D(X, Y) / DPI)),
-			Brush, ESlateDrawEffect::None, Color);
-	};
-	auto Text = [&](float X, float Y, const FString& Value, FLinearColor Color, int32 Size = 12)
-	{
-		const FSlateFontInfo Font = FCoreStyle::GetDefaultFontStyle(TEXT("Regular"), FMath::RoundToInt(Size / DPI));
-		FSlateDrawElement::MakeText(Elements, Layer + 2,
-			Geometry.ToPaintGeometry(FVector2D(1.f, 1.f), FSlateLayoutTransform(FVector2D(X, Y) / DPI)),
-			Value, Font, ESlateDrawEffect::None, Color);
-	};
-	const FLinearColor Brass(1.f,.73f,.32f);
-	if (DemoController && !bShowDetails && !bShowPerformance)
-	{
-		Layer = PaintCanal(Geometry, Elements, Layer);
-		if (DemoController->InStreet()) { return Layer; }
-	}
+	using namespace CanalHUD;
+	if (!PortfolioCanvas || !GetWorld() || !DemoController) { return Layer; }
+	Layer = PaintCanal(Geometry, Elements, Layer);
+	if (DemoController->InStreet()) { return Layer; }
+	const FCanalLayout L(UWidgetLayoutLibrary::GetViewportSize(this));
+	const float DPI = FMath::Max(.1f,UWidgetLayoutLibrary::GetViewportScale(this));
+	const FPainter Art{Geometry,Elements,Layer,L.Scale/DPI};
 	if (!bShowPerformance)
 	{
-		const float W = FMath::Clamp(Pixels.X * 0.29f, 280.f, 370.f);
-		const float X = Pixels.X - W - 20.f;
-		const float Y = bShowDetails ? 64.f : Pixels.Y - 264.f;
-		const float H = bShowDetails ? FMath::Clamp(Pixels.Y - 136.f, 180.f, 680.f) : 192.f;
-		Box(X, Y, W, H, FLinearColor(0.009f, 0.027f, 0.042f, 0.93f));
-		Box(X, Y, W, 1, Brass);
-		Text(X + 12.f, Y + 10.f, bShowDetails ? TEXT("DISTRICT ACTIVITY    /    ALL") : TEXT("DISTRICT ACTIVITY    /    LIVE"), Brass);
-		const int32 Count = RunSnapshot.CurrentActionDistribution.Num();
-		const int32 Visible = bShowDetails ? Count : FMath::Min(5, Count);
-		const float RowHeight = bShowDetails ? FMath::Min(27.f, (H - 57.f) / FMath::Max(1, Count)) : 22.f;
-		auto Row = [&](int32 Index, const FString& Label, int32 N, float Fraction, FLinearColor Color)
+		if (bShowDetails || AgentSnapshot.PersonaId > 0)
 		{
-			const float RowY = Y + 38.f + Index * RowHeight;
-			Text(X + 12.f, RowY, FName::NameToDisplayString(Label, false), White, 10);
-			const float BarX = X + 146.f;
-			const float BarW = FMath::Max(20.f, W - 207.f);
-			Box(BarX, RowY + 4.f, BarW, 8.f, FLinearColor(0.12f, 0.15f, 0.19f));
-			Box(BarX, RowY + 4.f, BarW * FMath::Clamp(Fraction, 0.f, 1.f), 8.f, Color);
-			Text(X + W - 54.f, RowY, FString::Printf(TEXT("%.0f%%"), Fraction * 100.f), Color, 10);
-		};
-		int32 Shown = 0;
-		for (int32 Index = 0; Index < Visible; ++Index)
-		{
-			const FPCSPHudDistributionEntry& Entry = RunSnapshot.CurrentActionDistribution[Index];
-			Row(Index, Entry.Label, Entry.Count, Entry.Fraction, Entry.Color);
-			Shown += Entry.Count;
+			Resident(Art,{L.Margin,L.Top},AgentSnapshot,bShowDetails ? TEXT("Details") : TEXT("Live"),bShowDetails);
 		}
-		if (!bShowDetails && Count > Visible)
+		if (!bShowDetails && HasPinnedComparison())
 		{
-			const int32 Others = RunSnapshot.AgentCount - Shown;
-			Row(Visible, TEXT("Other actions"), Others,
-				RunSnapshot.AgentCount > 0 ? static_cast<float>(Others) / RunSnapshot.AgentCount : 0.f, Muted);
+			Resident(Art,{L.Right(),L.Top},PinnedSnapshot,FString::Printf(TEXT("Pinned   /   %.1fs"),PinnedAtSeconds),false);
 		}
-		if (Count == 0) { Text(X + 12.f, Y + 43.f, TEXT("Waiting for NPCs..."), Muted); }
-		Text(X + 12.f, Y + H - 21.f, bShowDetails ? TEXT("Share of all residents") : TEXT("Open Details to see every activity"), Muted, 10);
-		return Layer + 2;
+		Activity(Art,L,RunSnapshot,bShowDetails);
+		return Layer+6;
 	}
 
-	const UPCSPPerfSamplerSubsystem* Perf = GetWorld()->GetSubsystem<UPCSPPerfSamplerSubsystem>();
-	if (!Perf) { return Layer; }
-	const float W = FMath::Min(Pixels.X - 40.f, 1100.f);
-	const float X = (Pixels.X - W) * 0.5f;
+	const auto* Perf = GetWorld()->GetSubsystem<UPCSPPerfSamplerSubsystem>();
 	const auto* Eval = GetGameInstance()->GetSubsystem<UPCSPEvaluationSubsystem>();
-	if (!Eval) { return Layer; }
-	const FLinearColor Colors[] = {FLinearColor(0.15f, 0.80f, 1.f), FLinearColor(1.f, 0.68f, 0.16f), FLinearColor(0.85f, 0.4f, 1.f)};
-	Text(X + 20.f, 168.f, UPCSPEvaluationSubsystem::AxisName(Eval->Axis) + TEXT("  |  ")
-		+ (Eval->Status.IsEmpty() ? TEXT("Choose a variant; each button restarts the world.") : Eval->Status), White, 11);
-	const TCHAR* Purpose = Eval->Axis == 0 ? TEXT("Mass fixed / compare persona-conditioned decisions and added cost")
-		: Eval->Axis == 1 ? TEXT("PCSP sync fixed / compare complete Actor+BT and Mass execution stacks")
-		: TEXT("Mass + PCSP fixed / compare individual sync and batched worker inference");
-	Text(X + 20.f, 189.f, Purpose, Muted, 11);
-	const float Col[] = {20.f, W * 0.23f, W * 0.36f, W * 0.47f, W * 0.59f, W * 0.71f, W * 0.85f};
-	const TCHAR* Headers[] = {TEXT("Variant"), TEXT("Status"), TEXT("Seconds"), TEXT("CPU avg"), TEXT("FPS avg"), TEXT("p95 frame ms"), TEXT("Policy us/dec")};
-	for (int32 Column = 0; Column < 7; ++Column) { Text(X + Col[Column], 215.f, Headers[Column], Muted, 10); }
+	if (!Perf || !Eval) { return Layer; }
+	const V Origin(L.ReportX(),L.Top);
+	const float W = L.ReportWidth;
+	const Color Colors[] = {Highlight,Color(.42f,.91f,.95f),Color(1,.62f,.42f)};
+	auto Text = [&](float X, float Y, const FString& Value, Color Tint=Ivory, float Size=13, float Limit=1160)
+	{
+		Art.Label(Origin+V(X,Y),Value,Size,Tint,0,Limit);
+	};
+	const TCHAR* Purpose = Eval->Axis == 0 ? TEXT("Mass   /   Persona-conditioned decisions and cost")
+		: Eval->Axis == 1 ? TEXT("Sync PCSP   /   Actor + BT and Mass execution")
+		: TEXT("Mass + PCSP   /   Sync and batched worker inference");
+	Art.Star(Origin+V(35,142),9,0,Highlight);
+	Text(55,142,Purpose,Ivory,15,555);
+	Art.Label(Origin+V(W-26,142),Eval->Status.IsEmpty() ? TEXT("Choose a variant to restart the world.") : Eval->Status,
+		13,Highlight,1,550);
+	const float Col[] = {30,266,440,581,728,875,1043};
+	const TCHAR* Headers[] = {TEXT("Variant"),TEXT("Status"),TEXT("Seconds"),TEXT("CPU avg"),TEXT("FPS avg"),TEXT("p95 frame ms"),TEXT("Policy us/dec")};
+	Art.Panel(Origin+V(19,166),{W-38,34},12,Selected,Color::Transparent,0);
+	for (int32 I=0; I<7; ++I) { Text(Col[I],183,Headers[I],Muted); }
 	double MaxElapsed = 10.0;
 	float MaxFPS = 60.f;
-	for (int32 Index = 0; Index < Eval->VariantCount(); ++Index)
+	for (int32 Index=0; Index<Eval->VariantCount(); ++Index)
 	{
-		const float Y = 241.f + Index * 42.f;
-		Text(X + Col[0], Y, UPCSPEvaluationSubsystem::VariantName(Eval->Axis, Index), Colors[Index], 11);
+		const float Y = 220+Index*56;
+		Art.Line({Origin+V(26,Y+37),Origin+V(W-26,Y+37)},Rule,1);
+		Art.Panel(Origin+V(31,Y-5),{10,10},5,Colors[Index],Color::Transparent,0);
+		Text(52,Y,UPCSPEvaluationSubsystem::VariantName(Eval->Axis,Index),Colors[Index],14);
 		const FPCSPEvaluationResult* Run = Eval->Latest(Index);
 		if (!Run || Run->Seconds <= 0.0)
 		{
-			Text(X + Col[1], Y, Run ? TEXT("Waiting") : TEXT("Not recorded"), Muted, 10);
+			Text(Col[1],Y,Run ? TEXT("Waiting") : TEXT("Not recorded"),Muted);
 			continue;
 		}
-		Text(X + Col[1], Y, Run->bComplete ? TEXT("Complete") : !Run->InvalidReason.IsEmpty() ? TEXT("Incomplete") : TEXT("Recording"), White, 10);
-		Text(X + Col[2], Y, FString::Printf(TEXT("%.1f"), Run->Seconds), White, 11);
-		Text(X + Col[3], Y, Run->CPU() >= 0.f ? FString::Printf(TEXT("%.1f%%"), Run->CPU()) : TEXT("N/A"), White, 11);
-		Text(X + Col[4], Y, FString::Printf(TEXT("%.1f"), Run->FPS()), White, 11);
-		Text(X + Col[5], Y, FString::Printf(TEXT("%.2f"), Run->P95()), White, 11);
-		Text(X + Col[6], Y, Run->Decisions > 0 ? FString::Printf(TEXT("%.1f"), Run->PolicyMicros / Run->Decisions) : TEXT("N/A"), White, 11);
-		Text(X + 20.f, Y + 19.f, Eval->Axis == 2
-			? FString::Printf(TEXT("%.1f decisions/s | sync %lld / worker %lld | result latency %.2f ms | inference failures %lld"),
+		Text(Col[1],Y,Run->bComplete ? TEXT("Complete") : !Run->InvalidReason.IsEmpty() ? TEXT("Incomplete") : TEXT("Recording"));
+		Text(Col[2],Y,FString::Printf(TEXT("%.1f"),Run->Seconds));
+		Text(Col[3],Y,Run->CPU() >= 0.f ? FString::Printf(TEXT("%.1f%%"),Run->CPU()) : TEXT("N/A"));
+		Text(Col[4],Y,FString::Printf(TEXT("%.1f"),Run->FPS()));
+		Text(Col[5],Y,FString::Printf(TEXT("%.2f"),Run->P95()));
+		Text(Col[6],Y,Run->Decisions > 0 ? FString::Printf(TEXT("%.1f"),Run->PolicyMicros/Run->Decisions) : TEXT("N/A"));
+		Text(52,Y+22,Eval->Axis == 2
+			? FString::Printf(TEXT("%.1f decisions/s   /   sync %lld   /   worker %lld   /   result latency %.2f ms   /   inference failures %lld"),
 				Run->Decisions / Run->Seconds, Run->Decisions - Run->WorkerDecisions, Run->WorkerDecisions,
 				Run->Decisions > 0 ? Run->LatencyMicros / Run->Decisions / 1000.0 : 0, Run->Failures)
-			: FString::Printf(TEXT("%.1f decisions/s | action entropy %.2f bits | result latency %.2f ms | inference failures %lld"),
-				Run->Decisions / Run->Seconds, Run->Entropy(), Run->Decisions > 0 ? Run->LatencyMicros / Run->Decisions / 1000.0 : 0, Run->Failures), Muted, 9);
+			: FString::Printf(TEXT("%.1f decisions/s   /   action entropy %.2f bits   /   result latency %.2f ms   /   inference failures %lld"),
+				Run->Decisions / Run->Seconds, Run->Entropy(), Run->Decisions > 0 ? Run->LatencyMicros / Run->Decisions / 1000.0 : 0, Run->Failures), Muted, 12);
 		for (const FVector& Point : Run->Plot)
 		{
 			MaxElapsed = FMath::Max(MaxElapsed, Point.X);
 			MaxFPS = FMath::Max(MaxFPS, static_cast<float>(Point.Z));
 		}
 	}
+	if (Eval->Axis == 2 && !Eval->ReplayStatus.IsEmpty()) { Text(30,341,Eval->ReplayStatus,Highlight,12); }
 	MaxElapsed = FMath::CeilToDouble(MaxElapsed / 10.0) * 10.0;
 	MaxFPS = FMath::CeilToFloat(MaxFPS / 30.f) * 30.f;
-	const float ChartHeight = FMath::Max(60.f, (Pixels.Y - 555.f) * 0.5f);
-	auto Chart = [&](float Top, bool bCPU)
+	const float FooterY = L.ReportHeight()-65;
+	auto Chart = [&](float X, bool CPU)
 	{
-		Text(X + 20.f, Top, bCPU ? TEXT("PROCESS CPU % / all logical cores = 100%") : TEXT("FPS / wall-clock frames per second"), White);
-		const float Left = X + 56.f, Right = X + W - 28.f;
-		const float PlotTop = Top + 26.f, PlotBottom = PlotTop + ChartHeight - 30.f;
-		const float Ceiling = bCPU ? 100.f : MaxFPS;
-		Box(Left, PlotTop, Right - Left, PlotBottom - PlotTop, FLinearColor(0.01f, 0.015f, 0.024f, 1.f));
-		for (int32 Grid = 0; Grid <= 2; ++Grid)
+		const float Left=X+48, Right=X+564, Top=430, Bottom=FooterY-57;
+		const float Ceiling=CPU ? 100.f : MaxFPS;
+		Text(X,398,CPU ? TEXT("Process CPU   /   all cores = 100%") : TEXT("FPS   /   wall-clock frames per second"),Ivory,14);
+		Art.Panel(Origin+V(Left,Top),{Right-Left,Bottom-Top},8,Ink,Color::Transparent,0);
+		for (int32 Grid=0; Grid<=2; ++Grid)
 		{
-			const float Y = FMath::Lerp(PlotBottom, PlotTop, Grid * 0.5f);
-			Box(Left, Y, Right - Left, 1.f, FLinearColor(0.16f, 0.20f, 0.25f, 1.f));
-			Text(X + 14.f, Y - 8.f, FString::Printf(TEXT("%.0f"), Ceiling * Grid * 0.5f), Muted, 10);
+			const float Y=FMath::Lerp(Bottom,Top,Grid*.5f);
+			Art.Line({Origin+V(Left,Y),Origin+V(Right,Y)},Rule,1,3);
+			Art.Label(Origin+V(Left-10,Y),FString::Printf(TEXT("%.0f"),Ceiling*Grid*.5f),12,Muted,1);
 		}
-		for (int32 Index = 0; Index < Eval->VariantCount(); ++Index)
+		bool HasData=false;
+		for (int32 I=0; I<Eval->VariantCount(); ++I)
 		{
-			const FPCSPEvaluationResult* Run = Eval->Latest(Index);
+			const FPCSPEvaluationResult* Run = Eval->Latest(I);
 			if (!Run) { continue; }
-			TArray<FVector2D> Points;
+			TArray<V> Points;
 			for (const FVector& Point : Run->Plot)
 			{
-				const float Value = bCPU ? Point.Y : Point.Z;
+				const float Value = CPU ? Point.Y : Point.Z;
 				if (Value < 0.f) { continue; }
-				Points.Add(FVector2D(FMath::Lerp(Left, Right, Point.X / MaxElapsed),
-					FMath::Lerp(PlotBottom, PlotTop, FMath::Clamp(Value / Ceiling, 0.f, 1.f))) / DPI);
+				Points.Add(Origin+V(FMath::Lerp(Left,Right,Point.X/MaxElapsed),
+					FMath::Lerp(Bottom,Top,FMath::Clamp(Value/Ceiling,0.f,1.f))));
 			}
-			if (Points.Num() >= 2) { FSlateDrawElement::MakeLines(Elements, Layer + 2, Geometry.ToPaintGeometry(), Points, ESlateDrawEffect::None, Colors[Index], true, 2.f); }
-			if (!Points.IsEmpty()) { const FVector2D Last = Points.Last() * DPI; Box(Last.X - 2.f, Last.Y - 2.f, 4.f, 4.f, Colors[Index]); }
+			if (Points.IsEmpty()) { continue; }
+			HasData=true;
+			Art.Panel(Points.Last()-V(3,3),{6,6},3,Colors[I],Color::Transparent,0,5);
+			if (Points.Num()>=2) { Art.Line(MoveTemp(Points),Colors[I],2,4); }
 		}
-		Text(Left, PlotBottom + 5.f, TEXT("0s"), Muted, 10);
-		Text((Left + Right) * 0.5f - 115.f, PlotBottom + 5.f, TEXT("Elapsed seconds after warm-up"), Muted, 10);
-		Text(Right - 42.f, PlotBottom + 5.f, FString::Printf(TEXT("%.0fs"), MaxElapsed), Muted, 10);
+		if (!HasData) { Art.Label(Origin+V((Left+Right)/2,(Top+Bottom)/2-15),TEXT("Waiting for samples"),13,Muted); }
+		Text(Left,Bottom+20,TEXT("0s"),Muted,12);
+		Art.Label(Origin+V((Left+Right)/2,Bottom+20),TEXT("Elapsed seconds after warm-up"),12,Muted);
+		Art.Label(Origin+V(Right,Bottom+20),FString::Printf(TEXT("%.0fs"),MaxElapsed),12,Muted,1);
 	};
-	if (Pixels.Y >= 690.f) { Chart(373.f, true); Chart(373.f + ChartHeight + 28.f, false); }
-	const float FooterY = Pixels.Y - 133.f;
-	Text(X + 20.f, FooterY, Eval->Axis == 0 ? TEXT("Entropy describes choices, not persona fidelity. Per-persona counts exported; inspect trajectories for quality.")
-		: Eval->Axis == 1 ? TEXT("Whole stacks differ in spawn, rendering and movement. This does not isolate BT overhead.")
-		: TEXT("Policy time: sync call or amortized worker batch. Latency includes result wait; live inputs can diverge."), Muted, 10);
+	Chart(30,true);
+	Chart(628,false);
+	Text(30,FooterY,Eval->Axis == 0 ? TEXT("Entropy measures choice diversity. Inspect trajectories and exported counts for persona fidelity.")
+		: Eval->Axis == 1 ? TEXT("Spawn, rendering and movement also differ between stacks. This comparison cannot isolate BT overhead.")
+		: TEXT("Policy time covers a sync call or amortized worker batch. Latency includes result wait. Live inputs can diverge."),Muted,12);
 	const IConsoleVariable* VSync = IConsoleManager::Get().FindConsoleVariable(TEXT("r.VSync"));
 	const IConsoleVariable* Cap = IConsoleManager::Get().FindConsoleVariable(TEXT("t.MaxFPS"));
-	Text(X + 20.f, FooterY + 19.f, FString::Printf(TEXT("%s | VSync %s | FPS cap %.0f | %s"),
+	Text(30,FooterY+22,FString::Printf(TEXT("%s   /   VSync %s   /   FPS cap %.0f   /   %s"),
 		GetWorld()->WorldType == EWorldType::PIE ? TEXT("CPU includes Editor") : TEXT("Whole game process"),
 		VSync && VSync->GetInt() != 0 ? TEXT("on") : TEXT("off"), Cap ? Cap->GetFloat() : 0.f,
-		Perf->HasWriteError() ? TEXT("CSV WRITE FAILED") : TEXT("CSV + JSON: Saved/PCSP/Evaluation/<series>/")),
-		Perf->HasWriteError() ? Colors[1] : Muted, 10);
-	Text(X + 20.f, FooterY + 38.f, TEXT("Fresh world per variant. Same seed / count / camera; repeat seeds for claims. No automatic FPS speedup claim."), Muted, 10);
-	if (Eval->Axis == 2 && !Eval->ReplayStatus.IsEmpty()) { Text(X + 20.f, 335.f, Eval->ReplayStatus, Colors[0], 10); }
-	return Layer + 2;
+		Perf->HasWriteError() ? TEXT("CSV WRITE FAILED") : TEXT("CSV + JSON in Saved/PCSP/Evaluation/<series>/")),
+		Perf->HasWriteError() ? Colors[2] : Muted,12);
+	Text(30,FooterY+44,TEXT("Each variant restarts with the same seed, population and camera. Repeat across seeds before drawing performance conclusions."),Muted,12);
+	return Layer+6;
 }

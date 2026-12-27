@@ -11,6 +11,22 @@ class UPanelWidget;
 class UTextBlock;
 class UWidget;
 class UCanvasPanel;
+class UScrollBox;
+class UBorder;
+
+USTRUCT()
+struct FPCSPResidentCard
+{
+	GENERATED_BODY()
+	UPROPERTY(Transient) TObjectPtr<UBorder> Frame;
+	UPROPERTY(Transient) TObjectPtr<UScrollBox> Scroll;
+	UPROPERTY(Transient) TObjectPtr<UTextBlock> Portrait;
+	UPROPERTY(Transient) TObjectPtr<UTextBlock> Action;
+	UPROPERTY(Transient) TObjectPtr<UTextBlock> Target;
+	UPROPERTY(Transient) TObjectPtr<UTextBlock> History;
+	UPROPERTY(Transient) TObjectPtr<UTextBlock> Note;
+	int32 PreviousResident = INDEX_NONE;
+};
 
 USTRUCT(BlueprintType)
 struct FPCSPHudDistributionEntry
@@ -99,7 +115,7 @@ public:
 
 	/** Colour of the screen-space arrow drawn over the inspected NPC. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="PCSP|HUD")
-	FLinearColor SelectionMarkerColor = FLinearColor(0.10f, 1.f, 0.35f, 1.f);
+	FLinearColor SelectionMarkerColor = FLinearColor(.94f, .73f, 1.f, 1.f);
 
 	/**
 	 * Height above the agent's feet at 1x scale. Runtime multiplies this by the
@@ -170,9 +186,12 @@ protected:
 	TObjectPtr<UTextBlock> PolicyBadgeText = nullptr;
 
 	UPROPERTY(Transient) TObjectPtr<UCanvasPanel> PortfolioCanvas;
-	UPROPERTY(Transient) TObjectPtr<UTextBlock> PortfolioStatus;
-	UPROPERTY(Transient) TObjectPtr<UTextBlock> SelectedEvidence;
-	UPROPERTY(Transient) TObjectPtr<UTextBlock> PinnedEvidence;
+	UPROPERTY(Transient) TObjectPtr<UButton> DockButtons[5];
+	UPROPERTY(Transient) TObjectPtr<UButton> EvaluationButtons[5];
+	UPROPERTY(Transient) TObjectPtr<UButton> VariantButtons[3];
+	UPROPERTY(Transient) TObjectPtr<UBorder> PerformanceBackground;
+	UPROPERTY(Transient) FPCSPResidentCard SelectedEvidence;
+	UPROPERTY(Transient) FPCSPResidentCard PinnedEvidence;
 	UPROPERTY(Transient) FPCSPHudAgentSnapshot PinnedSnapshot;
 	float PinnedAtSeconds = 0.f;
 	bool bShowDetails = false;
