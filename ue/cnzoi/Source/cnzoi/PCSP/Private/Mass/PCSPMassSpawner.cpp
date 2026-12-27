@@ -29,6 +29,7 @@
 
 namespace
 {
+	constexpr int32 CanalCitizenCount = 2;
 	static TAutoConsoleVariable<int32> CVarCanalCast(TEXT("pcsp.CanalCast"), 18,
 		TEXT("Near rig budget. Set to zero before spawning to restore original ISMs."));
 	static TAutoConsoleVariable<int32> CVarPCSPSelectionShell(
@@ -305,13 +306,13 @@ int32 APCSPMassSpawner::SpawnMassEntities()
 	if (bCanalCrowd)
 	{
 		UStaticMesh* Bodies[] = {
-			LoadObject<UStaticMesh>(nullptr, TEXT("/Game/PCSP/Canal/SM_Iris.SM_Iris")),
-			LoadObject<UStaticMesh>(nullptr, TEXT("/Game/PCSP/Canal/SM_Bram.SM_Bram")),
-			LoadObject<UStaticMesh>(nullptr, TEXT("/Game/PCSP/Canal/SM_Celia.SM_Celia")) };
-		bCanalCrowd = Bodies[0] && Bodies[1] && Bodies[2];
+			LoadObject<UStaticMesh>(nullptr, TEXT("/Game/PCSP/Canal/SM_CitizenA.SM_CitizenA")),
+			LoadObject<UStaticMesh>(nullptr, TEXT("/Game/PCSP/Canal/SM_CitizenB.SM_CitizenB")) };
+		static_assert(UE_ARRAY_COUNT(Bodies) == CanalCitizenCount);
+		bCanalCrowd = Bodies[0] && Bodies[1];
 		if (bCanalCrowd)
 		{
-			for (int32 I = 0; I < 6; ++I)
+			for (int32 I = 0; I < CanalCitizenCount * 2; ++I)
 			{
 				UInstancedStaticMeshComponent* Group = CategoryRepresentations[I];
 				Group->SetStaticMesh(Bodies[I/2]);
@@ -535,7 +536,7 @@ int32 APCSPMassSpawner::SpawnMassEntities()
 		MoveTarget.Speed = PCSPMassRuntime::ScaledSpeed(260.f, BodyRadius);
 		MoveTarget.AgentRadius = BodyRadius;
 
-		const int32 CategoryIndex = bCanalCrowd ? (Index%3)*2 : CategoryComponentIndex(Intent.Category, false);
+		const int32 CategoryIndex = bCanalCrowd ? (Index % CanalCitizenCount) * 2 : CategoryComponentIndex(Intent.Category, false);
 		const int32 InstanceIndex = CategoryRepresentations[CategoryIndex]->AddInstance(
 			MakeRepresentationTransform(Transform.GetTransform(), Index, false,
 				World->GetTimeSeconds()), true);
@@ -854,7 +855,7 @@ void APCSPMassSpawner::UpdateRepresentation()
 			const FPCSPMassMoveTargetFragment& MoveTarget =
 				EntityManager.GetFragmentDataChecked<FPCSPMassMoveTargetFragment>(Entity);
 			Sample.EntityTransform = Transform.GetTransform();
-			Sample.CategoryIndex = bCanalCrowd ? (StableIndex%3)*2 + int32(MoveTarget.bMoving)
+			Sample.CategoryIndex = bCanalCrowd ? (StableIndex % CanalCitizenCount) * 2 + int32(MoveTarget.bMoving)
 				: CategoryComponentIndex(Intent.Category, MoveTarget.bMoving);
 			Sample.WalkPlayRate = PCSPMassRuntime::WalkAnimationPlayRate(
 				MoveTarget.Speed, MoveTarget.AgentRadius);
@@ -905,7 +906,7 @@ void APCSPMassSpawner::UpdateRepresentation()
 			Rig->RegisterComponent();
 			CloseCast.Add(Rig);
 		}
-		if (!Rig->Dress(1 + Id % 3))
+		if (!Rig->Dress(1 + Id % CanalCitizenCount))
 		{
 			Dressed.Remove(Id);
 			Rig->SetVisibility(false);

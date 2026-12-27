@@ -1,11 +1,8 @@
-"""Import Blender's four rigs and the textile atlases, then rebuild only the atmosphere."""
+"""Import the supplied player and both citizens without modifying weather assets."""
 from pathlib import Path
 import json
-import sys
 import unreal as u
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-import victorian_materials as vm
 
 root='/Game/PCSP/Canal'
 src=Path(u.Paths.convert_relative_path_to_full(u.Paths.project_saved_dir()))/'Canal'
@@ -69,14 +66,10 @@ return float3(float2(DX,DY)*swing, Bob+max(0.,Lift*sign(swing))*Weights.b);
         for keyname,node in sources.items():
             assert edit.connect_material_expressions(node,'',sway,keyname)
         assert edit.connect_material_property(sway,'',u.MaterialProperty.MP_WORLD_POSITION_OFFSET)
-    for y,prop,code in [(100,u.MaterialProperty.MP_ROUGHNESS,'return .85-.65*Mask;'),
-                        (300,u.MaterialProperty.MP_METALLIC,'return smoothstep(.83,.94,Mask);')]:
-        shader=edit.create_material_expression(mat,u.MaterialExpressionCustom,-330,y)
-        pin=u.CustomInput()
-        pin.set_editor_property('input_name','Mask')
-        shader.set_editor_properties(dict(inputs=[pin],code=code,output_type=u.CustomMaterialOutputType.CMOT_FLOAT1))
-        assert edit.connect_material_expressions(sample,'A',shader,'Mask')
-        assert edit.connect_material_property(shader,'',prop)
+    # These are plain base-colour maps. Opaque alpha must not turn clothes into metal.
+    rough=edit.create_material_expression(mat,u.MaterialExpressionConstant,-300,200)
+    rough.set_editor_property('r',.72)
+    assert edit.connect_material_property(rough,'',u.MaterialProperty.MP_ROUGHNESS)
     edit.layout_material_expressions(mat)
     save(mat)
     return mat
@@ -104,18 +97,18 @@ def proxy(name,tex):
 
 
 def bake():
-    vm.lighting_collection()
-    vm.material('M_VictoriaAtmosphere',vm.weather_collection(),glow=vm.AIR,kind='air')
-    for name in ('Lyra','Iris','Bram','Celia'):
+    for name in ('Player','CitizenA','CitizenB'):
         tex=import_file('T_'+name+'.png')
         mat=costume(name,tex)
-        if name!='Lyra':
+        if name!='Player':
             proxy(name,tex)
         opts=u.FbxImportUI()
         opts.set_editor_properties(dict(automated_import_should_detect_type=False,
             mesh_type_to_import=u.FBXImportType.FBXIT_SKELETAL_MESH,import_as_skeletal=True,
             import_mesh=True,import_textures=False,import_materials=False,import_animations=False,
             create_physics_asset=False))
+        # Blender exports the relaxed reference pose at frame zero.
+        opts.get_editor_property('skeletal_mesh_import_data').set_editor_property('use_t0_as_ref_pose',True)
         mesh=import_file('SK_'+name+'.fbx',opts)
         assert isinstance(mesh,u.SkeletalMesh)
         # Array iteration returns value copies. Write a fresh array back to the mesh.

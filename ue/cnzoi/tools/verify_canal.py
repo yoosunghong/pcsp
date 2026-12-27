@@ -3,7 +3,7 @@ import unreal as u
 
 root='/Game/PCSP/Canal/'
 lib=u.EditorAssetLibrary
-for name in ['Lyra','Iris','Bram','Celia']:
+for name in ['Player','CitizenA','CitizenB']:
     mesh=lib.load_asset(root+'SK_'+name)
     tex=lib.load_asset(root+'T_'+name)
     mat=lib.load_asset(root+'M_'+name)
@@ -13,9 +13,9 @@ for name in ['Lyra','Iris','Bram','Celia']:
     assert tex.blueprint_get_size_x()==tex.blueprint_get_size_y()==2048
     slots=mesh.get_editor_property('materials')
     assert len(slots)==1 and slots[0].get_editor_property('material_interface')==mat,(name,str(slots))
-    if name!='Lyra':
+    if name!='Player':
         proxy=lib.load_asset(root+'SM_'+name)
-        assert isinstance(proxy,u.StaticMesh)
+        assert isinstance(proxy,u.StaticMesh) and 1000 < proxy.get_num_triangles(0) < 3000
         assert proxy.get_material(0)==lib.load_asset(root+'M_Crowd_'+name)
     bounds=mesh.get_bounds()
     height=bounds.box_extent.z*2

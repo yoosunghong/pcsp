@@ -6,9 +6,10 @@ Start Play in `Map_PCSPDistrict_Portfolio_Visual`. The rooftop observer and the 
 | --- | --- |
 | T | Day → Morning → Sunset → Night |
 | Y | Automatic showers → Clear → Rain → Snow |
-| V | Walk as Lyra from the central bridge, or return to the observer |
-| W A S D, Shift, Space | Move, run, jump |
-| Q / E | Orbit the street camera |
+| V | Enter third-person play on the central bridge, or return to the observer |
+| W A S D, either Shift, Space | Move relative to the camera, hold to run, jump |
+| Right mouse drag, Q / E | Orbit the street camera, or turn with keys |
+| Mouse wheel | Zoom in or out |
 | Tab, Shift+Tab, F | Inspect next, previous, or follow a citizen |
 | H | Hide or restore the interface |
 
@@ -16,26 +17,25 @@ The time and weather controls work independently. The sun, sky fill, fog and nea
 
 ## Cast
 
-![Lyra, Iris, Bram and Celia in a Blender studio render](canal-cast.png)
+![Citizen A, player and Citizen B in the Blender preview](canal-cast.png)
 
-Lyra wears a two-tone ivory cape, long silver hair and compass clasp. Iris carries a satchel, Bram wears a tall hat and Celia has a pleated skirt. The mesh and 2048 × 2048 atlas of each character are saved under `Content/PCSP/Canal`. Atlas alpha controls roughness and the brass mask. Use `tools/preview_canal.py` for a studio render of the FBX exports.
+The player wears a wide hat and a blue cape. Citizen A wears a beret and carries a satchel. Citizen B wears a waistcoat and tie. The three skinned meshes, skeletons and 2048 × 2048 base-colour textures are saved in `Content/PCSP/Canal`.
 
-The character component evaluates skeletal motion at runtime. It layers breathing, blinking, gaze, stride, opposite arm swing, interaction gesture, jump and landing, then drives two-joint hair and coat chains with damped springs. These are procedural poses with no cloth collision solver. The rear hair and hems can pass through nearby geometry. No authored AnimSequence or external character pack is required.
+The supplied rigs have no animation clips. `UCanalRig` animates the imported joints at runtime, blending breathing, head turns, alternating steps and arm swing with movement speed. The player also has a sprint, tucked jump and landing. Nearby citizens gesture during interactions. Clothing follows the original skin weights and can intersect limbs during wide strides.
 
-In street view only, close rigs ease sideways when their course intersects Lyra. This is a visual offset of up to 95 cm at unit scale. Navigation, selection and telemetry use the underlying Mass transform. Use observer mode for positional comparisons. Dense crossings and sharp reversals can still cause overlaps.
+In street view only, close rigs ease sideways when their course intersects the player. This is a visual offset of up to 95 cm at unit scale. Navigation, selection and telemetry use the underlying Mass transform. Use observer mode for positional comparisons. Dense crossings and sharp reversals can still cause overlaps.
 
-The visual pool promotes up to 18 nearby Mass citizens and gives the selected citizen first priority. Stable ID modulo three determines clothing throughout a session. Other citizens use three reduced meshes with the same UV atlases and GPU vertex motion, grouped by costume and movement. Their arm and leg weights are transferred from the bind pose during Blender decimation. The Actor/BT debug baseline stays unchanged. Set `pcsp.CanalCast 0` **before spawning** for the previous Mass representation when comparing performance. Changing the value after spawn adjusts the near budget only. A new rendered benchmark is necessary before comparing the default with earlier results.
+The visual pool promotes up to 18 nearby Mass citizens and gives the selected citizen first priority. Even stable IDs use Citizen A and odd IDs use Citizen B. Distant citizens use two reduced meshes with the same UV atlases and GPU vertex motion, grouped by costume and movement. Their arm and leg weights are transferred from the bind pose during Blender decimation. The Actor/BT debug baseline stays unchanged. Set `pcsp.CanalCast 0` **before spawning** for the previous Mass representation when comparing performance. Changing the value after spawn adjusts the near budget only. A new rendered benchmark is necessary before comparing the default with earlier results.
 
 ## Rebuild
 
-Run from `ue/cnzoi` in this worktree. Blender's generated interchange files go to `Saved/Canal`. The bake overwrites the generated assets and the Victoria atmosphere material. The game only needs the saved Unreal assets.
+Run from `ue/cnzoi` in this worktree. Blender's generated interchange files go to `Saved/Canal`. The game only needs the saved Unreal assets. To rebuild them, put `pcsp_maincharacter`, `pcsp_civil_1` and `pcsp_civil_2` under Downloads with the original FBX and matching .fbm texture folder. For another parent directory append `-- 'E:/path/to/models'` to the prepare command. The cast bake updates player and citizen assets independently of weather.
 
 ```powershell
 python tools/canal_build_mcp.py build_editor
-& 'C:/Program Files/Blender Foundation/Blender 5.2/blender.exe' -b --factory-startup --python-exit-code 1 --python tools/canal_models.py
+& 'C:/Program Files/Blender Foundation/Blender 5.2/blender.exe' -b --factory-startup --python-exit-code 1 --python tools/prepare_street_cast.py
 & 'C:/Program Files/Blender Foundation/Blender 5.2/blender.exe' -b --factory-startup --python-exit-code 1 --python tools/preview_canal.py
 python tools/canal_build_mcp.py bake_cast
-python tools/canal_build_mcp.py bake_weather
 python tools/canal_build_mcp.py verify_cast
 python -B tools/test_canal_build_mcp.py
 ```
@@ -47,12 +47,12 @@ python -B tools/test_canal_build_mcp.py
 ```toml
 [mcp_servers.cnzoi-build]
 command = "python"
-args = ["E:/Github/pcsp-canal/ue/cnzoi/tools/canal_build_mcp.py"]
+args = ["E:/Github/pcsp-third-person/ue/cnzoi/tools/canal_build_mcp.py"]
 ```
 
 Call `ue_build_pipeline` with an `operation` of `build_editor`, `bake_cast`, `bake_weather` or `verify_cast`. Poll `status` on the same session for process ID, state, log path, tail and exit code. Each server tracks one child at a time. The one-argument CLI exercises the same initialization, tool discovery and calls over stdio and waits for completion. It works without an editor listening on port 8000.
 
-For weather changes alone, skip Blender and `bake_cast`. Run `bake_weather` and `verify_cast`. The weather bake replaces the generated materials, parameter collection and precipitation field without touching map actors or character assets.
+For weather changes alone, skip Blender and `bake_cast`. Run `python tools/canal_build_mcp.py bake_weather` and then `verify_cast`. The weather bake replaces the generated materials, parameter collection and precipitation field without touching map actors or character assets.
 
 ### Game smoke
 
@@ -61,7 +61,7 @@ For weather changes alone, skip Blender and `bake_cast`. Run `bake_weather` and 
 python tools/check_canal_smoke.py
 ```
 
-Inspect `Saved/Canal/Frame1.png`, `Frame3.png`, `Frame5.png`, `Frame7.png` and the `CanalSmoke` log entries for the morning observer, sunset rain, night snow and restored citizen follow view.
+Inspect `Saved/Canal/Frame1.png`, `Frame3.png`, `Jump.png`, `Frame5.png`, `Backstep.png`, `Frame7.png` and the `CanalSmoke` log entries for the morning observer, walking and jumping in sunset rain, night snow, walking toward the camera and restored citizen follow view. The checker also verifies sprint speed, airborne and grounded states, and the directions of A, D and S relative to the camera.
 
 Add `-PCSP_WeatherStudy` beside `-PCSP_CanalSmoke` to capture four more images on the bridge before returning to follow mode. The log checker also verifies `DaySnow`, `ClearDawn`, `ClearSunset` and `ClearNight` in this mode.
 

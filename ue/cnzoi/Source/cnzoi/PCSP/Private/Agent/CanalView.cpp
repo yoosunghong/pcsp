@@ -1,13 +1,12 @@
 #include "PCSPDemoPlayerController.h"
 #include "CanalRig.h"
+#include "Blueprint/WidgetBlueprintLibrary.h"
 #include "CanalWeather.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/SpringArmComponent.h"
 #include "InputCoreTypes.h"
-#include "Misc/CommandLine.h"
-#include "Misc/Parse.h"
 #include "NavigationSystem.h"
 #include "PCSPMassSpawner.h"
 
@@ -55,7 +54,7 @@ void APCSPDemoPlayerController::ToggleStreet()
         return;
     }
     Walker->SetActorScale3D(FVector(Scale));
-    Walker->FindComponentByClass<USpringArmComponent>()->TargetArmLength = 389.f*Scale;
+    Walker->FindComponentByClass<USpringArmComponent>()->TargetArmLength *= Scale;
     Walker->GetCharacterMovement()->MaxAcceleration = 2048.f*Scale;
     Walker->GetCharacterMovement()->JumpZVelocity = 450.f*Scale;
     Walker->GetCharacterMovement()->GravityScale = Scale;
@@ -63,6 +62,8 @@ void APCSPDemoPlayerController::ToggleStreet()
     SurveyRotation = GetControlRotation();
     bThirdPersonCameraActive = false;
     Possess(Walker);
+    // A focused UMG button consumes Space as a click. Return it to gameplay.
+    UWidgetBlueprintLibrary::SetFocusToGameViewport();
     Walker->SetActorRotation(FRotator(0,34,0));
     SetControlRotation(FRotator(-10,34,0));
     SetViewTargetWithBlend(Walker, ViewBlendTime);
@@ -78,19 +79,19 @@ void APCSPDemoPlayerController::UpdateStreet(float Dt)
     float X = 0, Y = 0;
     if (IsInputKeyDown(EKeys::RightMouseButton)) { GetInputMouseDelta(X,Y); }
     const FRotator Current = GetControlRotation().GetNormalized();
-    const float Yaw = Current.Yaw + Axis(EKeys::E,EKeys::Q)*Dt*115.f + X*.26f;
-    SetControlRotation(FRotator(FMath::Clamp(float(Current.Pitch)+Y*.22f,-61.f,34.f),Yaw,0));
+    const float Yaw = Current.Yaw + Axis(EKeys::E,EKeys::Q)*Dt*115.f + X*2.2f;
+    SetControlRotation(FRotator(FMath::Clamp(float(Current.Pitch)+Y*1.9f,-61.f,34.f),Yaw,0));
     const FRotator Heading(0,Yaw,0);
-    Walker->GetCharacterMovement()->MaxWalkSpeed =
-        (IsInputKeyDown(EKeys::LeftShift) ? 490.f : 165.f) * Walker->GetActorScale3D().X;
-    float ForwardInput = Axis(EKeys::W,EKeys::S);
-#if !UE_BUILD_SHIPPING
-    if (DemoSmokeFrame == 3 && FParse::Param(FCommandLine::Get(), TEXT("PCSP_CanalSmoke")))
+    const float Scale = Walker->GetActorScale3D().X;
+    const float Wheel = GetInputAnalogKeyState(EKeys::MouseWheelAxis);
+    if (!FMath::IsNearlyZero(Wheel))
     {
-        ForwardInput = .6f;
+        auto* Arm = Walker->FindComponentByClass<USpringArmComponent>();
+        Arm->TargetArmLength = FMath::Clamp(Arm->TargetArmLength/Scale - Wheel*38.f, 225.f, 620.f)*Scale;
     }
-#endif
-    Walker->AddMovementInput(Heading.Vector(), ForwardInput);
+    const bool bSprint = IsInputKeyDown(EKeys::LeftShift) || IsInputKeyDown(EKeys::RightShift);
+    Walker->GetCharacterMovement()->MaxWalkSpeed = (bSprint ? 490.f : 165.f) * Scale;
+    Walker->AddMovementInput(Heading.Vector(), Axis(EKeys::W,EKeys::S));
     Walker->AddMovementInput(Heading.RotateVector(FVector::RightVector), Axis(EKeys::D,EKeys::A));
     if (WasInputKeyJustPressed(EKeys::SpaceBar)) { Walker->Jump(); }
     if (WasInputKeyJustReleased(EKeys::SpaceBar)) { Walker->StopJumping(); }

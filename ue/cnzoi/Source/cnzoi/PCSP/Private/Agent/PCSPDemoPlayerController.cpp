@@ -1,5 +1,8 @@
 #include "PCSPDemoPlayerController.h"
 #include "CanalWeather.h"
+#include "CanalRig.h"
+#include "InputKeyEventArgs.h"
+#include "GameFramework/CharacterMovementComponent.h"
 
 #include "EngineUtils.h"
 #include "Components/InputComponent.h"
@@ -60,7 +63,7 @@ void APCSPDemoPlayerController::BeginPlay()
 	ConfigureFreeCameraPawn(GetPawn() ? GetPawn() : GetSpectatorPawn());
 
 	FInputModeGameAndUI InputMode;
-	InputMode.SetHideCursorDuringCapture(false);
+	InputMode.SetHideCursorDuringCapture(true);
 	InputMode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
 	SetInputMode(InputMode);
 	ApplySky();
@@ -104,12 +107,62 @@ void APCSPDemoPlayerController::BeginPlay()
 			}
 			const int32 Step = bStudy && RawStep>=14 ? RawStep-8 : RawStep;
 			if (Step == 0) { CycleTime(); CycleWeather(); }
-			if (Step == 2) { ToggleStreet(); CycleTime(); CycleWeather(); }
+			// Exercise the same input path as a keyboard, including the jump edges.
+			if (Step == 2)
+			{
+				InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::V, IE_Pressed, 1.f));
+				InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::W, IE_Pressed, 1.f));
+				CycleTime();
+				CycleWeather();
+			}
 			if (Step == 4) { CycleTime(); CycleWeather(); }
 			if (Step == 3 && InStreet())
 			{
 				UE_LOG(LogTemp, Display, TEXT("CanalSmoke moving speed=%.1f at %s"),
 					GetPawn()->GetVelocity().Size2D(), *GetPawn()->GetActorLocation().ToString());
+				InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::V, IE_Released, 0.f));
+				InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::LeftShift, IE_Pressed, 1.f));
+				FTimerHandle JumpTimer;
+				GetWorld()->GetTimerManager().SetTimer(JumpTimer, FTimerDelegate::CreateWeakLambda(this, [this]()
+				{
+					if (!InStreet()) { return; }
+					UE_LOG(LogTemp, Display, TEXT("CanalSmoke sprint=%.1f"), Walker->GetVelocity().Size2D());
+					InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::SpaceBar, IE_Pressed, 1.f));
+				}), .4f, false);
+				FTimerHandle AirTimer;
+				GetWorld()->GetTimerManager().SetTimer(AirTimer, FTimerDelegate::CreateWeakLambda(this, [this]()
+				{
+					if (!InStreet()) { return; }
+					UE_LOG(LogTemp, Display, TEXT("CanalSmoke airborne=%d"), Walker->GetCharacterMovement()->IsFalling());
+					FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("Canal/Jump.png"), true, false);
+					for (FKey Key : { EKeys::SpaceBar, EKeys::LeftShift, EKeys::W })
+					{
+						InputKey(FInputKeyEventArgs::CreateSimulated(Key, IE_Released, 0.f));
+					}
+				}), .8f, false);
+			}
+			if (Step == 5 && InStreet())
+			{
+				UE_LOG(LogTemp, Display, TEXT("CanalSmoke landed=%d"), Walker->GetCharacterMovement()->IsMovingOnGround()
+					&& Walker->GetVelocity().IsNearlyZero());
+				// Check the other three directions relative to the orbit camera.
+				InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::A, IE_Pressed, 1.f));
+				for (int32 I = 0; I < 3; ++I)
+				{
+					FTimerHandle DirectionTimer;
+					GetWorld()->GetTimerManager().SetTimer(DirectionTimer, FTimerDelegate::CreateWeakLambda(this, [this,I]()
+					{
+						if (!InStreet()) { return; }
+						const FKey Keys[] = { EKeys::A, EKeys::D, EKeys::S };
+						const FRotator Heading(0, GetControlRotation().Yaw, 0);
+						const FVector Motion = Heading.UnrotateVector(Walker->GetVelocity().GetSafeNormal2D());
+						const double Along = I == 0 ? -Motion.Y : I == 1 ? Motion.Y : -Motion.X;
+						UE_LOG(LogTemp, Display, TEXT("CanalSmoke direction=%s aligned=%d"), *Keys[I].ToString(), Along > .95);
+						InputKey(FInputKeyEventArgs::CreateSimulated(Keys[I], IE_Released, 0.f));
+						if (I < 2) { InputKey(FInputKeyEventArgs::CreateSimulated(Keys[I+1], IE_Pressed, 1.f)); }
+						else { FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("Canal/Backstep.png"), true, false); }
+					}), .5f*(I+1), false);
+				}
 			}
 			if (Step == 6)
 			{

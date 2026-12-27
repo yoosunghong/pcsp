@@ -6,6 +6,7 @@
 #include "Components/PCSPTrajectoryLogComponent.h"
 #include "Inference/PCSPPolicySubsystem.h"
 #include "Blueprint/WidgetLayoutLibrary.h"
+#include "Blueprint/WidgetBlueprintLibrary.h"
 #include "Blueprint/WidgetTree.h"
 #include "Components/Border.h"
 #include "Components/Button.h"
@@ -655,17 +656,31 @@ void UPCSPDemoHUDWidgetBase::BuildPortfolioView()
 
 void UPCSPDemoHUDWidgetBase::CycleSky()
 {
-	if (DemoController) { DemoController->CycleTime(); RefreshPortfolioView(); }
+	if (DemoController)
+	{
+		DemoController->CycleTime();
+		RefreshPortfolioView();
+		if (DemoController->InStreet()) { UWidgetBlueprintLibrary::SetFocusToGameViewport(); }
+	}
 }
 
 void UPCSPDemoHUDWidgetBase::CycleRain()
 {
-	if (DemoController) { DemoController->CycleWeather(); RefreshPortfolioView(); }
+	if (DemoController)
+	{
+		DemoController->CycleWeather();
+		RefreshPortfolioView();
+		if (DemoController->InStreet()) { UWidgetBlueprintLibrary::SetFocusToGameViewport(); }
+	}
 }
 
 void UPCSPDemoHUDWidgetBase::ToggleStreetView()
 {
-	if (DemoController) { DemoController->ToggleStreet(); RefreshPortfolioView(); }
+	if (DemoController)
+	{
+		DemoController->ToggleStreet();
+		RefreshPortfolioView();
+	}
 }
 
 void UPCSPDemoHUDWidgetBase::HandleWorldClickSurfaceClicked()

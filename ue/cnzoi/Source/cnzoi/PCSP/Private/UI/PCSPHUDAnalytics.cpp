@@ -57,10 +57,10 @@ int32 UPCSPDemoHUDWidgetBase::PaintAnalytics(const FGeometry& Geometry,
 	}
 	if (!bShowPerformance && !bShowDetails && DemoController && DemoController->InStreet())
 	{
-		const float W = FMath::Min(548.f,float(Pixels.X)-32);
+		const float W = FMath::Min(574.f,float(Pixels.X)-32);
 		Box((Pixels.X-W)/2,Pixels.Y-53,W,33,FLinearColor(.009f,.027f,.042f,.94f));
 		Box((Pixels.X-W)/2,Pixels.Y-53,W,1,Brass);
-		Text((Pixels.X-W)/2+17,Pixels.Y-46,TEXT("WASD   Move      Q / E   Orbit      Shift   Run      Space   Jump      V   Return"),Brass,11);
+		Text((Pixels.X-W)/2+17,Pixels.Y-46,TEXT("WASD  Move     Shift  Run     Space  Jump     RMB / Q E  Orbit     Wheel  Zoom     V  Return"),Brass,11);
 		return Layer+2;
 	}
 	if (!bShowPerformance)

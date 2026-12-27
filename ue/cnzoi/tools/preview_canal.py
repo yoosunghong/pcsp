@@ -8,12 +8,13 @@ bpy.ops.object.select_all(action='SELECT')
 bpy.ops.object.delete(use_global=False)
 scene=bpy.context.scene
 scene.unit_settings.scale_length=.01
-for i,name in enumerate(('Lyra','Iris','Bram','Celia')):
+for i,name in enumerate(('CitizenA','Player','CitizenB')):
     bpy.ops.import_scene.fbx(filepath=str(out/('SK_'+name+'.fbx')))
     for obj in bpy.context.selected_objects:
         if obj.type=='ARMATURE':
-            obj.location.x=(i-1.5)*78
+            obj.location.x=(i-1)*78
         if obj.type=='MESH':
+            obj.active_material.use_nodes=True
             nodes=obj.active_material.node_tree.nodes
             bsdf=nodes.get('Principled BSDF')
             for link in list(bsdf.inputs['Alpha'].links):
@@ -40,7 +41,7 @@ for pos,power,size,color in [((-160,-280,300),2400000,190,(1,.86,.77)),((140,90,
 bpy.ops.object.camera_add(location=(0,-620,103))
 scene.camera=bpy.context.object
 scene.camera.data.type='ORTHO'
-scene.camera.data.ortho_scale=332
+scene.camera.data.ortho_scale=335
 aim(scene.camera,87)
 scene.render.resolution_x=1440
 scene.render.resolution_y=860

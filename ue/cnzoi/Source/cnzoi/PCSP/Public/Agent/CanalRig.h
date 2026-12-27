@@ -20,7 +20,6 @@ private:
     FQuat Facing = FQuat::Identity;
     float Phase = 0, Time = 0, Pace = 0, Lift = 0, Landing = 0, LastFall = 0;
     float PreviousYaw = 0;
-    FVector Spring = FVector::ZeroVector, Velocity = FVector::ZeroVector;
     int32 LastId = INDEX_NONE;
     int32 Costume = INDEX_NONE;
     FVector PassingSide = FVector::ZeroVector;

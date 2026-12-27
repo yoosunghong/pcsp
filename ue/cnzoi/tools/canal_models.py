@@ -2,7 +2,9 @@
 from pathlib import Path
 from math import sin, cos, pi, exp, sqrt, atan2
 import bpy
-import json
+import sys
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from canal_proxy import export_proxy
 import numpy as np
 from mathutils import Vector
 
@@ -403,39 +405,7 @@ class Tailor:
             bake_anim=False,mesh_smooth_type='FACE',use_tspace=True,apply_unit_scale=True)
         print(name,len(self.verts),len(self.faces))
         if self.idx:
-            # Collapse details in bind pose. Carry separate left/right swing weights
-            # through decimation and preserve the UV seams on the resulting triangles.
-            mod=obj.modifiers.new('Crowd','DECIMATE')
-            mod.ratio=.064
-            deps=bpy.context.evaluated_depsgraph_get()
-            proxy=obj.evaluated_get(deps).to_mesh()
-            proxy.calc_loop_triangles()
-            verts,uv,colors,triangles=[],[],[],[]
-            lookup={}
-            for tri in proxy.loop_triangles:
-                face=[]
-                for loop in tri.loops:
-                    vertex=proxy.vertices[proxy.loops[loop].vertex_index]
-                    tex=tuple(proxy.uv_layers.active.data[loop].uv)
-                    key=(vertex.index,tex)
-                    if key not in lookup:
-                        lookup[key]=len(verts)
-                        x,y,z=vertex.co
-                        verts.append((-y,x,z))
-                        uv.append(tex)
-                        swing=0.
-                        for group in vertex.groups:
-                            joint=obj.vertex_groups[group.group].name
-                            d=1 if joint.endswith('R') else -1
-                            if joint.startswith(('Thigh','Knee','Foot')):
-                                swing+=d*group.weight*min(1,max(0,(92-z)/83))
-                            if joint.startswith(('Arm','Elbow','Wrist')):
-                                swing-=d*group.weight*min(.68,max(0,(136-z)/93))
-                        colors.append((max(0,swing),max(0,-swing),max(0,1-z/49),1.))
-                    face.append(lookup[key])
-                triangles.append(face)
-            (OUT/(name+'.json')).write_text(json.dumps([verts,triangles,uv,colors]))
-            print('Crowd',name,len(triangles))
+            export_proxy(obj, OUT / (name+'.json'), ratio=.064)
 
 
 def mix(upper,lower,pivot,z,radius):

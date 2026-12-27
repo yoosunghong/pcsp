@@ -2,6 +2,32 @@
 
 Use this file to record completed UE5 work, important implementation decisions, generated artifact paths, failed attempts, and follow-up requirements.
 
+## 2026-12-27 - Third-person exploration with the supplied cast
+
+- Extended the Visual map's V / Walk mode with either Shift key, mouse-wheel
+  camera distance and viewport focus for Space after using the sky or Walk
+  buttons. The observer remains the default. See the [controls and rebuild
+  steps](docs/guides/canal-cast.md).
+- Converted the supplied skinned FBXs using Blender 5.2. The new Player,
+  CitizenA and CitizenB assets are 174, 168 and 182 cm tall before world
+  scaling. The files contain no animation clips. The runtime poses use the
+  imported skin weights, relaxed arm rest poses, the average toe direction
+  and root-relative hip motion. The legacy assets remain in the project.
+- Even and odd Mass IDs use A and B at both viewing distances. The first
+  import rejected three non-manifold edges on A. The proxy exporter now
+  splits the extra faces into islands, preserving UVs and motion weights.
+  Explicit frame-zero binding removed the FBX warnings. Both cast bake and
+  fresh-load verification finished with zero errors and warnings. See
+  `Saved/Logs/pipeline_bake_cast.log` and `Saved/Logs/pipeline_verify_cast.log`.
+- The UE 5.9 Win64 Development editor build and three pipeline tests passed.
+  The game smoke now sends simulated key events through the controller.
+  In the Visual map at 3x scale, walking reached 495 and sprinting reached
+  1470 world units per second. The run covered WASD, Shift, jump, landing,
+  1,006 instanced citizens plus 18 close rigs, and return to citizen follow.
+  See `Saved/Logs/CanalGame.log`, `Saved/Canal/Frame3.png`, `Jump.png` and
+  `Backstep.png`. The character changes leave the policy contract unchanged.
+  Packaged performance and clothing intersections remain follow-up checks.
+
 ## 2026-12-26 - Golden-hour promenade on the Visual map
 
 - Integrated the promenade with the Canal cast and atmosphere from
