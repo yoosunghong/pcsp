@@ -11,7 +11,7 @@
 #include "Stats/Stats.h"
 
 static TAutoConsoleVariable<int32> CVarPCSPAsyncSpatialQueries(
-	TEXT("pcsp.AsyncSpatialQueries"), 0,
+	TEXT("pcsp.AsyncSpatialQueries"), 1,
 	TEXT("Use POD snapshot + worker-grid spatial queries (0=legacy per-agent scans, 1=async grid)."),
 	ECVF_Default);
 

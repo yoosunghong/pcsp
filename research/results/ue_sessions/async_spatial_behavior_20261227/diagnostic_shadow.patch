@@ -1,0 +1,116 @@
+diff --git a/ue/cnzoi/Source/cnzoi/PCSP/Private/Components/PCSPObservationComponent.cpp b/ue/cnzoi/Source/cnzoi/PCSP/Private/Components/PCSPObservationComponent.cpp
+index 05de226..b8d84fe 100644
+--- a/ue/cnzoi/Source/cnzoi/PCSP/Private/Components/PCSPObservationComponent.cpp
++++ b/ue/cnzoi/Source/cnzoi/PCSP/Private/Components/PCSPObservationComponent.cpp
+@@ -12,6 +12,8 @@
+ #include "GameFramework/CharacterMovementComponent.h"
+ #include "Components/BoxComponent.h"
+ #include "Kismet/GameplayStatics.h"
++#include "Misc/CommandLine.h"
++#include "Misc/Parse.h"
+ #include "ProfilingDebugging/CpuProfilerTrace.h"
+ 
+ // ---------------------------------------------------------------------------
+@@ -149,6 +151,38 @@ const TArray<float>& UPCSPObservationComponent::BuildObservation()
+ 		{
+ 			Inputs.NeighborLocations.Add(Others[n]->GetActorLocation());
+ 		}
++
++		// TEMP DIAGNOSTIC: the same decision through the legacy scan.
++		static const bool bShadow = FParse::Param(FCommandLine::Get(), TEXT("PCSP_SpatialShadow"));
++		if (bShadow && Owner && World && Social)
++		{
++			TArray<AActor*> Legacy;
++			UGameplayStatics::GetAllActorsOfClass(World, ACharacter::StaticClass(), Legacy);
++			Legacy.Remove(Owner);
++			const FVector SelfLoc = Owner->GetActorLocation();
++			Legacy.Sort([&](const AActor& A, const AActor& B) {
++				return FVector::DistSquared(SelfLoc, A.GetActorLocation())
++				     < FVector::DistSquared(SelfLoc, B.GetActorLocation());
++			});
++			PCSPObservationContract::FLegacyActorInputs Shadow = Inputs;
++			Shadow.SocialNearbyCount = static_cast<float>(Social->ShadowLegacyCount);
++			Shadow.NeighborLocations.Reset();
++			FString Dist;
++			for (int32 n = 0; n < 3 && Legacy.IsValidIndex(n); ++n)
++			{
++				Shadow.NeighborLocations.Add(Legacy[n]->GetActorLocation());
++				Dist += FString::Printf(TEXT("%s%.1f"), n ? TEXT(",") : TEXT(""),
++					FVector::Dist(SelfLoc, Legacy[n]->GetActorLocation()));
++			}
++			TArray<float> ShadowObs;
++			PCSPObservationContract::BuildLegacyActorObservation(Shadow, ShadowObs);
++			FString Text;
++			for (const float V : ShadowObs) { Text += FString::Printf(TEXT("%s%.9g"), Text.IsEmpty() ? TEXT("") : TEXT(","), V); }
++			UE_LOG(LogTemp, Display, TEXT("PCSP_SHADOW {\"name\":\"%s\",\"t\":%.6f,\"used\":%d,\"sum_async\":%d,\"n_async\":%d,\"cnt_async\":%d,\"cnt_legacy\":%d,\"cnt_now\":%d,\"dist\":[%s],\"obs\":[%s]}"),
++				*Owner->GetName(), World->GetTimeSeconds(), bUsedAsyncResult ? 1 : 0, Social->bShadowSummaryAsync ? 1 : 0,
++				Inputs.NeighborLocations.Num(), Social->GetSummary().NearbyCount, Social->ShadowLegacyCount,
++				Social->ShadowCountNow(), *Dist, *Text);
++		}
+ 	}
+ 
+ 	LastAlternateObservation.Reset();
+diff --git a/ue/cnzoi/Source/cnzoi/PCSP/Private/Components/PCSPSocialContextComponent.cpp b/ue/cnzoi/Source/cnzoi/PCSP/Private/Components/PCSPSocialContextComponent.cpp
+index a8ba590..acb1141 100644
+--- a/ue/cnzoi/Source/cnzoi/PCSP/Private/Components/PCSPSocialContextComponent.cpp
++++ b/ue/cnzoi/Source/cnzoi/PCSP/Private/Components/PCSPSocialContextComponent.cpp
+@@ -1,6 +1,9 @@
+ #include "PCSPSocialContextComponent.h"
+ #include "PCSPSpatialQuerySubsystem.h"
+ #include "GameFramework/Actor.h"
++#include "GameFramework/Character.h"
++#include "Misc/CommandLine.h"
++#include "Misc/Parse.h"
+ #include "Engine/World.h"
+ #include "EngineUtils.h"
+ #include "ProfilingDebugging/CpuProfilerTrace.h"
+@@ -26,8 +29,25 @@ void UPCSPSocialContextComponent::RegisterInteraction(AActor* Other)
+ 	TimeSinceLastInteraction = 0.f;
+ }
+ 
++// TEMP DIAGNOSTIC. Only APCSPAgentCharacter owns this component, so iterating
++// characters gives the legacy set without walking every actor.
++int32 UPCSPSocialContextComponent::ShadowCountNow() const
++{
++	int32 Count = 0;
++	const FVector Loc = GetOwner()->GetActorLocation();
++	for (TActorIterator<ACharacter> It(GetWorld()); It; ++It)
++	{
++		if (*It == GetOwner() || !It->FindComponentByClass<UPCSPSocialContextComponent>()) { continue; }
++		if (FVector::DistSquared(It->GetActorLocation(), Loc) <= PerceptionRadius * PerceptionRadius) { ++Count; }
++	}
++	return Count;
++}
++
+ void UPCSPSocialContextComponent::RefreshSummary()
+ {
++	static const bool bShadow = FParse::Param(FCommandLine::Get(), TEXT("PCSP_SpatialShadow"));
++	if (bShadow && GetOwner() && GetWorld()) { ShadowLegacyCount = ShadowCountNow(); }
++	bShadowSummaryAsync = false;
+ 	const AActor* Owner = GetOwner();
+ 	UWorld* World = GetWorld();
+ 	if (!Owner || !World) { return; }
+@@ -54,6 +74,7 @@ void UPCSPSocialContextComponent::RefreshSummary()
+ 				}
+ 				const int32 Count = Nearby.Num();
+ 				Summary.NearbyCount = Count;
++				bShadowSummaryAsync = true;
+ 				Summary.MeanAffinity = Count > 0 ? SumAff / Count : 0.f;
+ 				Summary.MaxCompatibility = Count > 0 ? MaxComp : 0.f;
+ 				Summary.MinCompatibility = Count > 0 ? MinComp : 0.f;
+diff --git a/ue/cnzoi/Source/cnzoi/PCSP/Public/Components/PCSPSocialContextComponent.h b/ue/cnzoi/Source/cnzoi/PCSP/Public/Components/PCSPSocialContextComponent.h
+index b1e7857..0d5e60d 100644
+--- a/ue/cnzoi/Source/cnzoi/PCSP/Public/Components/PCSPSocialContextComponent.h
++++ b/ue/cnzoi/Source/cnzoi/PCSP/Public/Components/PCSPSocialContextComponent.h
+@@ -35,6 +35,11 @@ public:
+ 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="PCSP|Social")
+ 	float PerceptionRadius = 800.f;
+ 
++	// TEMP DIAGNOSTIC: legacy count at the same tick as Summary.
++	int32 ShadowLegacyCount = 0;
++	bool bShadowSummaryAsync = false;
++	int32 ShadowCountNow() const;
++
+ protected:
+ 	void RefreshSummary();
+ 

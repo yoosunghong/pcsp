@@ -542,9 +542,17 @@ Detailed portfolio docs live under [docs/portfolio/](docs/portfolio/).
       on 2026-09-02 with 0 Actor NPCs. At 1,024 Mass entities, frame mean is
       `28.42 ± 0.17 ms` and p95 is `34.14 ± 0.11 ms`. Report:
       [docs/portfolio/benchmarks/all-mass-portfolio-20260902.md](docs/portfolio/benchmarks/all-mass-portfolio-20260902.md).
-- [ ] Check that behaviour is unchanged with `pcsp.AsyncSpatialQueries 1`, then
-      consider it as the default. It cuts the 1,024-Actor frame mean from 370.66
-      to 172.89 ms (2026-12-27, 3 seeds).
+- [x] Check behaviour with `pcsp.AsyncSpatialQueries 1` (2026-12-27): **not
+      equivalent**. The grid misses neighbours beyond its 3 × 3 cells, which
+      changes 19.2% of actions at 128 Actors and 3.6% at 1,024. See
+      [measurement-provenance.md](docs/validation/measurement-provenance.md).
+- [x] Make the async grid return the true nearest neighbours at any distance
+      (`f817169`) and repeat the behaviour check: 0.4 to 1.0% of actions differ,
+      the same size as the legacy path's own staleness.
+- [x] Time the fixed grid at 1,024 Actors: 164.07 ± 3.99 ms against 370.66 ms
+      (2026-12-27, 3 seeds).
+- [x] Make `pcsp.AsyncSpatialQueries 1` the default (2026-12-27). Set it to 0 for
+      the legacy scan.
 - [ ] Measure memory per NPC. The other half of this item is done: Unreal
       Insights captures for Actor and Mass at 1,024 NPCs (2026-12-27) are in
       [measurement-provenance.md](docs/validation/measurement-provenance.md). Persona-distinctness by simulation tier is

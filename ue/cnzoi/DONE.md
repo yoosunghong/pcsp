@@ -18,9 +18,23 @@ Use this file to record completed UE5 work, important implementation decisions, 
 - Finding: at 1,024 Actors the per-agent all-actor scan in
   `UPCSPSocialContextComponent::RefreshSummary` is most of the cost. With
   `pcsp.AsyncSpatialQueries 1` (3 seeds, nothing else changed) the Actor mean
-  drops from 370.66 to 172.89 ms and the ratio to Mass from 24.4× to 11.4×. Do
-  not present 24.4× as the cost of the Actor representation.
-- The CVar stays off: behaviour equivalence was not checked.
+  dropped from 370.66 to 172.89 ms with the grid as it was then. Do not present
+  24.4× as the cost of the Actor representation.
+- Behaviour check of that grid, 24 fixed-timestep runs: not equivalent.
+  `UPCSPSpatialQuerySubsystem::BuildGridResults` found the nearest three only
+  within 3 × 3 cells, so sparse agents lost neighbour input. That changed 19.2%,
+  4.9% and 3.6% of actions at 128, 512 and 1,024 Actors. Evidence:
+  `research/results/ue_sessions/async_spatial_behavior_20261227/`.
+- Fixed in `f817169` with test `PCSP.Spatial.GridMatchesFullScan`. Repeat check
+  at 128/256/512/1,024: no missing neighbours, 0.4 to 1.0% of actions differ.
+  The temporary diagnostic was removed; 18 `PCSP.*` tests pass.
+- Fixed grid at 1,024 Actors, 3 seeds: 164.07 ± 3.99 ms, p95 186.3 ms, 10.8×
+  Mass. A run with the option off right after it: 360.63 ms.
+- `pcsp.AsyncSpatialQueries` is now 1 by default. Actor rows in the table above
+  were measured with it off; set it to 0 to reproduce them. Checked after the
+  change: a run without overrides logs the value 1, 18 `PCSP.*` tests pass, and
+  a 128-Actor run in city observation mode (`v3_city_2`) exits cleanly. How the
+  option affects behaviour in that mode was not compared.
 - Unreal Insights screenshots and timer statistics for both paths at 1,024 NPCs:
   `research/results/ue_sessions/insights_ue59_20261227/`. Memory per NPC was not
   measured.

@@ -35,18 +35,63 @@ every actor in the world (`PCSP_Spatial_SocialRefresh_Legacy`).
 
 | Actor, 1,024 NPCs, seeds 0/1/2 | Mean ms | p50 | p95 | Ratio to Mass |
 | --- | ---: | ---: | ---: | ---: |
-| Default (`pcsp.AsyncSpatialQueries 0`) | 370.66 ± 1.30 | 486.5 | 525.3 | 24.4× |
-| `pcsp.AsyncSpatialQueries 1` | 172.89 ± 0.27 | 160.0 | 193.8 | 11.4× |
+| `pcsp.AsyncSpatialQueries 0`, the default at the time | 370.66 ± 1.30 | 486.5 | 525.3 | 24.4× |
+| `pcsp.AsyncSpatialQueries 1`, before the fix (superseded) | 172.89 ± 0.27 | 160.0 | 193.8 | 11.4× |
+| `pcsp.AsyncSpatialQueries 1`, fixed grid (`f817169`) | 164.07 ± 3.99 | 156.5 | 186.3 | 10.8× |
 
-- Same binary, map and seeds; only that CVar differs. Tracked in
+- First two rows: same binary, map and seeds; only that CVar differs. Tracked in
   [`scaling_ue59_async_spatial_20261227/`](../../../../research/results/ue_sessions/scaling_ue59_async_spatial_20261227/).
   The CVar also replaces the neighbour scan in the observation build and moves
   work to worker threads. The default runs were made up to 70 minutes earlier,
   not interleaved with these.
-- Whether NPC behaviour is the same with the CVar on was not checked, so the
-  default stays off.
-- With the scan gone, Actor is still 11.4× Mass. The remaining frame is mostly
+- Quote the fixed row: the earlier grid lost neighbour input (next section).
+  Tracked in [`scaling_ue59_async_spatial_fixed_20261227/`](../../../../research/results/ue_sessions/scaling_ue59_async_spatial_fixed_20261227/).
+  It was measured about 14 hours after the other rows. A run with the option off right after
+  it (seed 0, [`scaling_ue59_default_control_20261227/`](../../../../research/results/ue_sessions/scaling_ue59_default_control_20261227/))
+  took 360.63 ms, 3% below the 370.66 ms mean, so the option makes the frame
+  about 2.2× faster. The difference to the unfixed grid is not evidence that the
+  fix is faster. Mass was not repeated.
+- The CVar has been 1 by default since 2026-12-27. All Actor results measured
+  before that, including the table at the top, used 0; pass
+  `--extra-cvars "pcsp.AsyncSpatialQueries 0"` to reproduce them.
+- With the scan gone, Actor is still 10.8× Mass. The remaining frame is mostly
   animation, Control Rig and character movement of 1,024 skeletal characters.
+
+### Behaviour with `pcsp.AsyncSpatialQueries 1`
+
+Before commit `f817169` the grid looked for the three nearest neighbours only in the 3 × 3 cells (800 cm)
+around an agent. The legacy scan has no range limit. An agent with fewer than
+three others nearby therefore got zeros in `obs[24:33]`. The fix falls back to
+all agents when those cells do not settle the list, and ranks eight candidates
+by their current positions when the observation is built.
+
+At every decision of a run with the CVar on, a temporary diagnostic also built
+the legacy input. Both inputs went through the same ONNX policy, and the action
+was drawn with the same random numbers:
+
+| Actors | Neighbour missing, before → after | Different action, before → after | Legacy's own staleness, for scale |
+| ---: | ---: | ---: | ---: |
+| 128 | 67.1% → 0% | 19.2% → 0.4% | 0.4% |
+| 256 | not tested → 0% | not tested → 0.6% | 0.9% |
+| 512 | 6.3% → 0% | 4.9% → 1.0% | 1.0% |
+| 1,024 | 3.4% → 0% | 3.6% → 0.9% | 0.7% |
+
+- 2,747 to 5,583 decisions per cell. The last column is the share of actions that
+  change when the legacy path's nearby count, up to 0.5 s old, is made current.
+- What remains after the fix is almost only that nearby count, read from a
+  snapshot. The three neighbours are identical in 97.9% (1,024) to 100% (128,
+  256) of decisions.
+- Whole-run action shares, on against off, same seeds: before the fix 128 Actors
+  shifted in the same direction in all 6 seeds (exact paired sign-flip p = 0.031).
+  After it no shift was detected at any count (p = 0.25 to 1.0). Three seeds at
+  256 and above cannot give a p below 0.25, so this is not proof of equality.
+- 60 s runs with a fixed timestep (30, 20 and 6 FPS for 128, 512 and 1,024), so
+  frame speed does not change simulated time. 256 used 30 FPS. The city
+  observation mode was not tested. For 128, 512 and 1,024 the CVar-off runs were
+  made once, before the fix, which does not touch that path.
+- Tracked in [`async_spatial_behavior_20261227/`](../../../../research/results/ue_sessions/async_spatial_behavior_20261227/):
+  reports, manifests and hashes before and after, scripts and the diagnostic patch, which is not in
+  the source tree.
 
 ### Unreal Insights captures
 
