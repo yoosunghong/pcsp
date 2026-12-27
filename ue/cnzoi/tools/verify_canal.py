@@ -17,6 +17,11 @@ for name in ['Player','CitizenA','CitizenB']:
         proxy=lib.load_asset(root+'SM_'+name)
         assert isinstance(proxy,u.StaticMesh) and 1000 < proxy.get_num_triangles(0) < 3000
         assert proxy.get_material(0)==lib.load_asset(root+'M_Crowd_'+name)
+    for clip,length in dict(Idle=2,Walk=.8,Run=.5,**(dict(JumpStart=.2,JumpAir=.7,Land=.4) if name=='Player' else {})).items():
+        sequence=lib.load_asset(root+'Anim/A_%s_%s'%(name,clip))
+        assert isinstance(sequence,u.AnimSequence) and sequence.get_editor_property('skeleton')==mesh.get_editor_property('skeleton'),clip
+        assert length < sequence.get_play_length() < length*2,(name,clip,sequence.get_play_length())
+        assert u.AnimationLibrary.does_curve_exist(sequence,'Stride',u.RawCurveTrackTypes.RCT_FLOAT),clip
     bounds=mesh.get_bounds()
     height=bounds.box_extent.z*2
     assert 160<height<200,(name,height)

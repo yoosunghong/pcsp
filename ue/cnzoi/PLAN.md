@@ -44,6 +44,12 @@ Movement is an execution detail, not a policy action. The policy should output s
   shared surface materials and depth-tested precipitation with `bake_weather`.
   Use `-PCSP_CanalSmoke -PCSP_WeatherStudy` to compare the same bridge view
   across time presets and precipitation before changing the grading.
+- The cast plays authored clips from `Content/PCSP/Canal/Anim`. Change a gait in
+  `tools/canal_anim` and rebuild with `build_clips.py` and `bake_cast`. The
+  far crowd still uses the static proxies with the shader swing.
+- Mass bodies default to 1.5x (`RepresentationScale`, 52.5 cm radius) since
+  2026-12-27. Speed still scales with the body, so world speed, arrivals and
+  overlap counts from 3x runs are not comparable with new runs.
 - Measure the new rendering cost separately. Set `pcsp.CanalCast 0` before spawn when the
   original category ISMs are required. Keep the observation, training and
   action contracts unchanged.

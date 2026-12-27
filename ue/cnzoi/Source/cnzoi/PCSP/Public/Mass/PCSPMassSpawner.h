@@ -85,7 +85,7 @@ public:
 
 	/** Uniform size of all Mass bodies, including animation and selection. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="PCSP|Mass|Representation", meta=(ClampMin="0.1"))
-	float RepresentationScale = 3.f;
+	float RepresentationScale = 1.5f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="PCSP|Mass")
 	FVector2D SpawnExtent = FVector2D(2800.f, 2800.f);

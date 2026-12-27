@@ -23,6 +23,7 @@ void APCSPDemoPlayerController::ToggleStreet()
         Possess(SurveyPawn);
         SetControlRotation(SurveyRotation);
         SetViewTargetWithBlend(SurveyPawn, ViewBlendTime);
+        SetStreetCursor(true);
         Walker->Destroy();
         Walker = nullptr;
         return;
@@ -55,7 +56,9 @@ void APCSPDemoPlayerController::ToggleStreet()
     }
     Walker->SetActorScale3D(FVector(Scale));
     Walker->FindComponentByClass<USpringArmComponent>()->TargetArmLength *= Scale;
-    Walker->GetCharacterMovement()->MaxAcceleration = 2048.f*Scale;
+    // Ease in and out of a stride instead of snapping to full speed.
+    Walker->GetCharacterMovement()->MaxAcceleration = 900.f*Scale;
+    Walker->GetCharacterMovement()->BrakingDecelerationWalking = 1100.f*Scale;
     Walker->GetCharacterMovement()->JumpZVelocity = 450.f*Scale;
     Walker->GetCharacterMovement()->GravityScale = Scale;
     SurveyPawn = GetPawn();
@@ -64,10 +67,29 @@ void APCSPDemoPlayerController::ToggleStreet()
     Possess(Walker);
     // A focused UMG button consumes Space as a click. Return it to gameplay.
     UWidgetBlueprintLibrary::SetFocusToGameViewport();
+    SetStreetCursor(false);
     Walker->SetActorRotation(FRotator(0,34,0));
     SetControlRotation(FRotator(-10,34,0));
     SetViewTargetWithBlend(Walker, ViewBlendTime);
     UE_LOG(LogTemp, Display, TEXT("Canal: street view at %s, scale %.2f"), *Ground.Location.ToString(), Scale);
+}
+
+void APCSPDemoPlayerController::SetStreetCursor(bool bVisible)
+{
+    if (bShowMouseCursor == bVisible) { return; }
+    bShowMouseCursor = bVisible;
+    if (bVisible)
+    {
+        FInputModeGameAndUI Mode;
+        Mode.SetHideCursorDuringCapture(true);
+        Mode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+        SetInputMode(Mode);
+    }
+    else
+    {
+        // Capture the mouse so it turns the camera without a held button.
+        SetInputMode(FInputModeGameOnly());
+    }
 }
 
 void APCSPDemoPlayerController::UpdateStreet(float Dt)
@@ -76,11 +98,14 @@ void APCSPDemoPlayerController::UpdateStreet(float Dt)
     {
         return float(IsInputKeyDown(Plus)) - float(IsInputKeyDown(Minus));
     };
+    // The mouse orbits the camera. Hold Alt to free the pointer for the HUD buttons.
+    const bool bPointer = IsInputKeyDown(EKeys::LeftAlt) || IsInputKeyDown(EKeys::RightAlt);
+    SetStreetCursor(bPointer);
     float X = 0, Y = 0;
-    if (IsInputKeyDown(EKeys::RightMouseButton)) { GetInputMouseDelta(X,Y); }
+    if (!bPointer) { GetInputMouseDelta(X,Y); }
     const FRotator Current = GetControlRotation().GetNormalized();
-    const float Yaw = Current.Yaw + Axis(EKeys::E,EKeys::Q)*Dt*115.f + X*2.2f;
-    SetControlRotation(FRotator(FMath::Clamp(float(Current.Pitch)+Y*1.9f,-61.f,34.f),Yaw,0));
+    const float Yaw = Current.Yaw + Axis(EKeys::E,EKeys::Q)*Dt*115.f + X*1.6f;
+    SetControlRotation(FRotator(FMath::Clamp(float(Current.Pitch)+Y*1.4f,-61.f,34.f),Yaw,0));
     const FRotator Heading(0,Yaw,0);
     const float Scale = Walker->GetActorScale3D().X;
     const float Wheel = GetInputAnalogKeyState(EKeys::MouseWheelAxis);
@@ -90,7 +115,8 @@ void APCSPDemoPlayerController::UpdateStreet(float Dt)
         Arm->TargetArmLength = FMath::Clamp(Arm->TargetArmLength/Scale - Wheel*38.f, 225.f, 620.f)*Scale;
     }
     const bool bSprint = IsInputKeyDown(EKeys::LeftShift) || IsInputKeyDown(EKeys::RightShift);
-    Walker->GetCharacterMovement()->MaxWalkSpeed = (bSprint ? 490.f : 165.f) * Scale;
+    // Stay close to the pace the clips were authored for so the feet hold the ground.
+    Walker->GetCharacterMovement()->MaxWalkSpeed = Walker->Body->GaitSpeed(bSprint) * (bSprint ? 1.15f : 1.2f) * Scale;
     Walker->AddMovementInput(Heading.Vector(), Axis(EKeys::W,EKeys::S));
     Walker->AddMovementInput(Heading.RotateVector(FVector::RightVector), Axis(EKeys::D,EKeys::A));
     if (WasInputKeyJustPressed(EKeys::SpaceBar)) { Walker->Jump(); }

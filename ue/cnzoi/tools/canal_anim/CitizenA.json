@@ -1,0 +1,13 @@
+{
+  "name": "CitizenA",
+  "project": "PCSP Canal",
+  "personality": "베레모에 가방을 멘 상냥하고 차분한 시민. 긴 치마 때문에 보폭이 작고 단정하다",
+  "traits": {"energy": 0.45, "weight": 0.4, "bounce": 0.4, "confidence": 0.5, "tension": 0.3, "looseness": 0.4, "exaggeration": 0.3},
+  "gaze_stabilization": 0.7,
+  "acting_notes": [
+    "어깨를 내리고 고개를 약간 숙인 온화한 자세",
+    "서두르지 않는 고른 템포",
+    "팔 흔들림은 작고 팔꿈치가 몸 가까이에 있다",
+    "Idle에서 천천히 숨 쉬며 작게 체중을 옮긴다"
+  ]
+}
