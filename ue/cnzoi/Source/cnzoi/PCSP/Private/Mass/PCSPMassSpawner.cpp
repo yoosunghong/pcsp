@@ -875,7 +875,8 @@ void APCSPMassSpawner::UpdateRepresentation()
 		if (Limit)
 		{
 			const float Dist = FVector::DistSquared(ViewLocation, Sample.EntityTransform.GetLocation());
-			if (Dist < FMath::Square(2300.f * GetRepresentationScale()) || StableIndex == HighlightedStableIndex)
+			// A camera distance, so it does not shrink with the bodies.
+			if (Dist < FMath::Square(6900.f) || StableIndex == HighlightedStableIndex)
 			{
 				Candidates.Emplace(StableIndex == HighlightedStableIndex ? -1.f : Dist, StableIndex);
 			}

@@ -37,8 +37,8 @@ bool FPCSPMassSeparationTest::RunTest(const FString& Parameters)
 		Contact.ConstrainStep(0, FVector::ZeroVector, FVector(800, 0, 0), 105.f).Equals(FVector(800, 0, 0)));
 	TestTrue(TEXT("Collision-off movement applies no separation force"),
 		Contact.Separation(0, FVector::ZeroVector, 105.f).IsZero());
-	TestTrue(TEXT("Mass bodies default to three times scale"),
-		FMath::IsNearlyEqual(GetDefault<APCSPMassSpawner>()->RepresentationScale, 3.f));
+	TestTrue(TEXT("Mass bodies default to one and a half times scale"),
+		FMath::IsNearlyEqual(GetDefault<APCSPMassSpawner>()->RepresentationScale, 1.5f));
 	return true;
 }
 

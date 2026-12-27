@@ -1,0 +1,13 @@
+{
+  "name": "Player",
+  "project": "PCSP Canal",
+  "personality": "챙 넓은 모자와 푸른 케이프를 두른 자신감 있는 여행자. 가볍고 우아하게 걷는다",
+  "traits": {"energy": 0.6, "weight": 0.35, "bounce": 0.45, "confidence": 0.8, "tension": 0.35, "looseness": 0.45, "exaggeration": 0.4},
+  "gaze_stabilization": 0.75,
+  "acting_notes": [
+    "가슴을 열고 턱을 살짝 든 곧은 자세",
+    "출발은 가볍고 빠르게, 정지는 부드럽게 가라앉는다",
+    "팔은 느슨하게 흔들고 손목이 늦게 따라온다",
+    "Idle에서 한쪽 다리에 체중을 싣고 주변 거리를 둘러본다"
+  ]
+}

@@ -2,6 +2,54 @@
 
 Use this file to record completed UE5 work, important implementation decisions, generated artifact paths, failed attempts, and follow-up requirements.
 
+## 2026-12-27 - Authored cast clips, half-size bodies and mouse look
+
+- The three supplied FBX files hold a mesh, a mixamo-named skeleton and
+  one texture, with no animation clips (`sca_analyze`: `actions: []`). The
+  runtime joint motion in `UCanalRig` was the only animation, which is why
+  it read as stiff.
+- Authored Idle, Walk and Run for each body, and JumpStart, JumpAir and
+  Land for the player, with the `storybook-character-animation` skill
+  scripts and Blender 5.2. Sources are in `tools/canal_anim`. The skill's
+  chibi gait generator gave a splayed waddle on these tall bodies, so
+  `make_specs.py` holds the walk and run key poses and the player's jump
+  poses are separate spec files. See the
+  [rebuild steps](docs/guides/canal-cast.md).
+- `UCanalRig` now samples the 12 clips at load and blends them by speed.
+  Cadence comes from each clip's `Stride` curve. The turn lean and the
+  talking hand remain as offsets on top.
+- Source rig defects found and repaired in the converted copies. Player
+  and Citizen A had sole and toe vertices bound to the other foot (1,030
+  and 334 vertices), which pulled the boots into spikes mid-stride.
+  Citizen B's slightly over-straight knee made the leg solver roll the
+  whole leg about 170 degrees. The supplied files are untouched.
+- Automatic validation still reports FAIL for skin stretch on every clip
+  except Citizen B's idle (for example 147 edges on the player's walk),
+  because capes, skirts and straps are bound to the limbs. Citizen A's
+  skirt also counts as leg-to-leg penetration (0.05 hip heights). Walk foot slide is WARN on the player and
+  Citizen A (0.005 and 0.004 hip heights per frame) and PASS on Citizen B
+  and on every run. Arm-to-torso penetration FAIL remains from the puffed
+  sleeves (0.028 on the walk, 0.043 on the run). Reports are in
+  `Saved/CanalAnim/<name>/validation.md`.
+- `RepresentationScale` went from 3 to 1.5 and the default agent radius
+  from 105 to 52.5 cm. Mass speed keeps scaling with the body, so world
+  speed halves. Movement numbers from earlier entries are not comparable.
+  The first smoke run after the change showed no close rigs, because their
+  range was tied to body scale. It is now a fixed 69 m from the camera.
+- In street mode the mouse turns the camera without a held button. Alt
+  frees the pointer for the HUD. The player walks at 127 and runs at 390
+  cm/s at unit scale, close to the clip speeds of 106 and 339, with gentler
+  acceleration and turning.
+- Checks: editor build, `bake_cast`, `verify_cast` (clips, skeletons and
+  `Stride` curves), 17 PCSP automation tests in `Saved/Logs/CanalTests.log`,
+  and the rendered game smoke with audio, which passed with 1,006 instances
+  and 18 rigs, walk 190.7 and sprint 585.4 cm/s at 1.5x. Captures are in
+  `Saved/Canal`. The mouse path was not exercised by the smoke run, which
+  uses simulated keys. It still needs a hands-on check in a window.
+- Limits: the far crowd still uses the static proxies with the shader
+  swing. Citizens have no jump or turn-in-place clips. No policy,
+  inference, observation or action contract changes.
+
 ## 2026-12-27 - Victoria street HUD and ElevenLabs sound
 
 - Added Slate art and matching UMG hit regions for the live population and

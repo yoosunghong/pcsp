@@ -1,4 +1,4 @@
-"""Import the supplied player and both citizens without modifying weather assets."""
+"""Import the supplied player, both citizens and their clips without modifying weather assets."""
 from pathlib import Path
 import json
 import unreal as u
@@ -16,17 +16,17 @@ def save(asset):
         raise RuntimeError(asset.get_path_name())
 
 
-def import_file(filename, options=None):
+def import_file(filename, options=None, folder=root):
     path=src/filename
     assert path.exists(),path
     job=u.AssetImportTask()
-    job.set_editor_properties(dict(automated=True,filename=str(path),destination_path=root,
+    job.set_editor_properties(dict(automated=True,filename=str(path),destination_path=folder,
                                    replace_existing=True,save=True))
     if options:
         job.set_editor_property('options',options)
     tools.import_asset_tasks([job])
     u.log(str(job.get_editor_property('imported_object_paths')))
-    obj=assets.load_asset(root+'/'+path.stem)
+    obj=assets.load_asset(folder+'/'+path.stem)
     if not obj:
         raise RuntimeError(filename)
     return obj
@@ -96,6 +96,30 @@ def proxy(name,tex):
     save(mesh)
 
 
+def clips(name,mesh):
+    """Import the authored clips onto the skeleton and store each gait's ground speed."""
+    speeds=json.loads((src/('A_'+name+'.json')).read_text())
+    for clip,speed in speeds.items():
+        opts=u.FbxImportUI()
+        opts.set_editor_properties(dict(automated_import_should_detect_type=False,
+            mesh_type_to_import=u.FBXImportType.FBXIT_ANIMATION,import_as_skeletal=False,import_mesh=False,
+            import_textures=False,import_materials=False,import_animations=True,
+            skeleton=mesh.get_editor_property('skeleton')))
+        data=opts.get_editor_property('anim_sequence_import_data')
+        data.set_editor_properties(dict(animation_length=u.FBXAnimationLengthImportType.FBXALIT_EXPORTED_TIME,
+            import_bone_tracks=True,remove_redundant_keys=False,use_default_sample_rate=False,
+            custom_sample_rate=30,do_not_import_curve_with_zero=False))
+        sequence=import_file('A_%s_%s.fbx'%(name,clip),opts,root+'/Anim')
+        assert isinstance(sequence,u.AnimSequence),clip
+        # UCanalRig reads this curve to match cadence to movement speed.
+        if u.AnimationLibrary.does_curve_exist(sequence,'Stride',u.RawCurveTrackTypes.RCT_FLOAT):
+            u.AnimationLibrary.remove_curve(sequence,'Stride')
+        u.AnimationLibrary.add_curve(sequence,'Stride',u.RawCurveTrackTypes.RCT_FLOAT,False)
+        u.AnimationLibrary.add_float_curve_key(sequence,'Stride',0.,speed)
+        save(sequence)
+        u.log('Canal clip %s %s %.2fs stride %.1f'%(name,clip,sequence.get_play_length(),speed))
+
+
 def bake():
     for name in ('Player','CitizenA','CitizenB'):
         tex=import_file('T_'+name+'.png')
@@ -123,6 +147,7 @@ def bake():
         assigned=mesh.get_editor_property('materials')[0].get_editor_property('material_interface')
         assert assigned==mat,(assigned,mat)
         save(mesh)
+        clips(name,mesh)
         u.log('Canal bake '+name+' '+str(mesh.get_bounds()))
     u.log('Canal bake complete')
 
