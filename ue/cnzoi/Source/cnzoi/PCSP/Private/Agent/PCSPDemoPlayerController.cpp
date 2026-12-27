@@ -1,4 +1,9 @@
 #include "PCSPDemoPlayerController.h"
+#include "CanalWeather.h"
+#include "AudioMixerBlueprintLibrary.h"
+#include "CanalRig.h"
+#include "InputKeyEventArgs.h"
+#include "GameFramework/CharacterMovementComponent.h"
 
 #include "EngineUtils.h"
 #include "Components/InputComponent.h"
@@ -59,9 +64,10 @@ void APCSPDemoPlayerController::BeginPlay()
 	ConfigureFreeCameraPawn(GetPawn() ? GetPawn() : GetSpectatorPawn());
 
 	FInputModeGameAndUI InputMode;
-	InputMode.SetHideCursorDuringCapture(false);
+	InputMode.SetHideCursorDuringCapture(true);
 	InputMode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
 	SetInputMode(InputMode);
+	ApplySky();
 
 	if (DemoHudClass && !DemoHud)
 	{
@@ -76,6 +82,121 @@ void APCSPDemoPlayerController::BeginPlay()
 		GetWorld()->GetTimerManager().SetTimer(DemoSmokeTimer, this,
 			&APCSPDemoPlayerController::RunMassDemoSmokeCheck, 6.f, false);
 	}
+#if !UE_BUILD_SHIPPING
+	if (FParse::Param(FCommandLine::Get(), TEXT("PCSP_CanalSmoke")))
+	{
+		GetWorld()->GetTimerManager().SetTimer(DemoSmokeTimer, FTimerDelegate::CreateWeakLambda(this, [this]()
+		{
+			const int32 RawStep = DemoSmokeFrame++;
+			const bool bStudy = FParse::Param(FCommandLine::Get(), TEXT("PCSP_WeatherStudy"));
+			if (bStudy && RawStep>=6 && RawStep<14)
+			{
+				const int32 Index = (RawStep-6)/2;
+				const TCHAR* Names[] = {TEXT("DaySnow"),TEXT("ClearDawn"),TEXT("ClearSunset"),TEXT("ClearNight")};
+				if (RawStep%2==0)
+				{
+					TimePreset = Index;
+					WeatherPreset = Index==0 ? 3 : 1;
+					ApplySky();
+				}
+				else
+				{
+					FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() /
+						FString::Printf(TEXT("Canal/%s.png"), Names[Index]), true, false);
+				}
+				return;
+			}
+			const int32 Step = bStudy && RawStep>=14 ? RawStep-8 : RawStep;
+			if (Step == 0) { CycleTime(); CycleWeather(); }
+			if (FParse::Param(FCommandLine::Get(), TEXT("PCSP_AudioSmoke")))
+			{
+				if (Step == 1) { UAudioMixerBlueprintLibrary::StartRecordingOutput(this, 10.f); }
+				if (Step == 5)
+				{
+					UAudioMixerBlueprintLibrary::StopRecordingOutput(this, EAudioRecordingExportType::WavFile, TEXT("CanalMix"), TEXT(""));
+				}
+			}
+			// Exercise the same input path as a keyboard, including the jump edges.
+			if (Step == 2)
+			{
+				InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::V, IE_Pressed, 1.f));
+				InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::W, IE_Pressed, 1.f));
+				CycleTime();
+				CycleWeather();
+			}
+			if (Step == 4) { CycleTime(); CycleWeather(); }
+			if (Step == 3 && InStreet())
+			{
+				UE_LOG(LogTemp, Display, TEXT("CanalSmoke moving speed=%.1f at %s"),
+					GetPawn()->GetVelocity().Size2D(), *GetPawn()->GetActorLocation().ToString());
+				InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::V, IE_Released, 0.f));
+				InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::LeftShift, IE_Pressed, 1.f));
+				FTimerHandle JumpTimer;
+				GetWorld()->GetTimerManager().SetTimer(JumpTimer, FTimerDelegate::CreateWeakLambda(this, [this]()
+				{
+					if (!InStreet()) { return; }
+					UE_LOG(LogTemp, Display, TEXT("CanalSmoke sprint=%.1f"), Walker->GetVelocity().Size2D());
+					InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::SpaceBar, IE_Pressed, 1.f));
+				}), .4f, false);
+				FTimerHandle AirTimer;
+				GetWorld()->GetTimerManager().SetTimer(AirTimer, FTimerDelegate::CreateWeakLambda(this, [this]()
+				{
+					if (!InStreet()) { return; }
+					UE_LOG(LogTemp, Display, TEXT("CanalSmoke airborne=%d"), Walker->GetCharacterMovement()->IsFalling());
+					FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("Canal/Jump.png"), true, false);
+					for (FKey Key : { EKeys::SpaceBar, EKeys::LeftShift, EKeys::W })
+					{
+						InputKey(FInputKeyEventArgs::CreateSimulated(Key, IE_Released, 0.f));
+					}
+				}), .8f, false);
+			}
+			if (Step == 5 && InStreet())
+			{
+				UE_LOG(LogTemp, Display, TEXT("CanalSmoke landed=%d"), Walker->GetCharacterMovement()->IsMovingOnGround()
+					&& Walker->GetVelocity().IsNearlyZero());
+				// Check the other three directions relative to the orbit camera.
+				InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::A, IE_Pressed, 1.f));
+				for (int32 I = 0; I < 3; ++I)
+				{
+					FTimerHandle DirectionTimer;
+					GetWorld()->GetTimerManager().SetTimer(DirectionTimer, FTimerDelegate::CreateWeakLambda(this, [this,I]()
+					{
+						if (!InStreet()) { return; }
+						const FKey Keys[] = { EKeys::A, EKeys::D, EKeys::S };
+						const FRotator Heading(0, GetControlRotation().Yaw, 0);
+						const FVector Motion = Heading.UnrotateVector(Walker->GetVelocity().GetSafeNormal2D());
+						const double Along = I == 0 ? -Motion.Y : I == 1 ? Motion.Y : -Motion.X;
+						UE_LOG(LogTemp, Display, TEXT("CanalSmoke direction=%s aligned=%d"), *Keys[I].ToString(), Along > .95);
+						InputKey(FInputKeyEventArgs::CreateSimulated(Keys[I], IE_Released, 0.f));
+						if (I < 2) { InputKey(FInputKeyEventArgs::CreateSimulated(Keys[I+1], IE_Pressed, 1.f)); }
+						else { FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("Canal/Backstep.png"), true, false); }
+					}), .5f*(I+1), false);
+				}
+			}
+			if (Step == 6)
+			{
+				UE_LOG(LogTemp, Display, TEXT("CanalSmoke street=%d time=%d weather=%d hud=%d"),
+					InStreet(), TimePreset, WeatherPreset, DemoHud && DemoHud->IsPolicyBadgeVisible());
+				if (InStreet()) { ToggleStreet(); }
+				TimePreset = 0;
+				WeatherPreset = 0;
+				ApplySky();
+				FocusNearestAgent();
+			}
+			if (Step%2 == 1)
+			{
+				FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() /
+					FString::Printf(TEXT("Canal/Frame%d.png"), Step), true, false);
+			}
+			if (Step == 8)
+			{
+				UE_LOG(LogTemp, Display, TEXT("CanalSmoke follow=%d"), IsThirdPersonCameraActive());
+				GetWorld()->GetTimerManager().ClearTimer(DemoSmokeTimer);
+				ConsoleCommand(TEXT("quit"));
+			}
+		}), 2.f, true, 8.f);
+	}
+#endif
 	if (FParse::Param(FCommandLine::Get(), TEXT("PCSP_PerformanceSmoke")))
 	{
 		GetWorld()->GetTimerManager().SetTimer(DemoSmokeTimer, this,
@@ -136,6 +257,9 @@ void APCSPDemoPlayerController::SetupInputComponent()
 	InputComponent->BindKey(EKeys::F,   IE_Pressed, this, &APCSPDemoPlayerController::HandleFocusKey);
 	InputComponent->BindKey(EKeys::Tab, IE_Pressed, this, &APCSPDemoPlayerController::HandleCycleNext);
 	InputComponent->BindKey(EKeys::H,   IE_Pressed, this, &APCSPDemoPlayerController::HandleToggleHud);
+	InputComponent->BindKey(EKeys::V, IE_Pressed, this, &APCSPDemoPlayerController::ToggleStreet);
+	InputComponent->BindKey(EKeys::T, IE_Pressed, this, &APCSPDemoPlayerController::CycleTime);
+	InputComponent->BindKey(EKeys::Y, IE_Pressed, this, &APCSPDemoPlayerController::CycleWeather);
 	InputComponent->BindKey(EKeys::Z,   IE_Pressed, this, &APCSPDemoPlayerController::HandleToggleZoneOverlay);
 	InputComponent->BindKey(EKeys::P,   IE_Pressed, this, &APCSPDemoPlayerController::HandleCyclePolicyMode);
 	InputComponent->BindKey(EKeys::LeftMouseButton, IE_Pressed, this,
@@ -167,6 +291,7 @@ void APCSPDemoPlayerController::HandleCyclePolicyMode()
 
 void APCSPDemoPlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
+	if (IsValid(Atmosphere)) { Atmosphere->Destroy(); }
 	if (GetWorld()) { GetWorld()->GetTimerManager().ClearTimer(DemoSmokeTimer); }
 	if (DemoHud) { DemoHud->RemoveFromParent(); }
 	Super::EndPlay(EndPlayReason);
@@ -247,6 +372,7 @@ void APCSPDemoPlayerController::CaptureMassDemoSmokeFrame()
 void APCSPDemoPlayerController::PlayerTick(const float DeltaSeconds)
 {
 	Super::PlayerTick(DeltaSeconds);
+	if (InStreet()) { UpdateStreet(DeltaSeconds); }
 	if (bThirdPersonCameraActive && ObservedMassSpawner.IsValid()
 		&& !(DemoHud && DemoHud->IsPerformanceOpen()))
 	{
@@ -493,6 +619,7 @@ void APCSPDemoPlayerController::ClearObservedAgent()
 
 void APCSPDemoPlayerController::SetThirdPersonCameraActive(bool bActive)
 {
+	if (bActive && InStreet()) { ToggleStreet(); }
 	if (bActive && ObservedMassSpawner.IsValid())
 	{
 		if (!MassFollowCamera && GetWorld())

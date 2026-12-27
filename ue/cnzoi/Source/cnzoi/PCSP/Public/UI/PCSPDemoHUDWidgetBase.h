@@ -138,7 +138,12 @@ protected:
 	/** Creates the top-centre policy-mode chip; no-op once it exists. */
 	void BuildPolicyBadge();
 	void BuildPortfolioView();
+	UFUNCTION() void CycleSky();
+	UFUNCTION() void CycleRain();
+	UFUNCTION() void ToggleStreetView();
 	void RefreshPortfolioView();
+	int32 PaintCanal(const FGeometry& Geometry, FSlateWindowElementList& Elements, int32 Layer) const;
+	UPROPERTY(Transient) TObjectPtr<UButton> CanalControls[3];
 	int32 PaintAnalytics(const FGeometry& Geometry, FSlateWindowElementList& Elements, int32 Layer) const;
 	void ApplyDefaultPresentation();
 	void RebuildDistributionPanel(UPanelWidget* Panel,

@@ -1,5 +1,10 @@
 {
   "mcpServers": {
+    "cnzoi-build": {
+      "type": "stdio",
+      "command": "python",
+      "args": ["tools/canal_build_mcp.py"]
+    },
     "unreal-mcp": {
       "type": "http",
       "url": "http://127.0.0.1:8000/mcp"

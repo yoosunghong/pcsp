@@ -6,7 +6,7 @@ import unreal as u
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import victorian_geometry as geo
 from victorian_lots import LOTS
-from victorian_materials import make_materials
+from victorian_materials import make_materials, SUN_ELEVATION, SUN_AZIMUTH
 
 ROOT = '/Game/PCSP/Victoria'
 LEVEL = '/Game/PCSP/Maps/Map_PCSPDistrict_Portfolio_Visual'
@@ -96,10 +96,28 @@ def bake_extras(mat):
     return {name:bake(name,builder(),mat,solid) for name,builder,solid in [
         ('Florist',geo.kiosk,True),('Cafe',geo.terrace,True),
         ('Bridge',geo.bridge_trim,False),('Banner',geo.standard,False),
+        ('TeaCart',geo.tea_cart,True),('FestivalPost',geo.festival_post,True),
+        ('Festoon',geo.festoon,False),('Aerostat',geo.aerostat,False),
         ('Horizon',geo.skyline,False),('Foothills',geo.foothills,False)]}
 
 
+def promenade():
+    # Keep booths on the apron outside the tram rails and clear of intersections.
+    for x,y in [(22000,1260),(33600,1240),(36000,-1310),(39100,1280),
+                (49430,1280),(54160,1230),(63100,1450),(67050,1450)]:
+        yield 'TeaCart',x,y,-15,0 if y>0 else 180,1,'Street'
+    for x in (23900,35200,41100,51800,55500,66200):
+        for y in (-1370,1370):
+            yield 'FestivalPost',x,y,-15,0,1,'Street'
+        yield 'Festoon',x,0,-15,0,1,'Garlands'
+    for x,y,z,s in [(73300,-5400,7200,.87),(84200,-4200,6500,.65),
+                    (77000,4600,8350,1.18),(68600,18300,5700,.83),
+                    (43900,37400,8600,1.16),(33000,43500,6500,.66)]:
+        yield 'Aerostat',x,y,z,0,s,'Balloons'
+
+
 def layout():
+    yield from promenade()
     # Retain the playable right of way between the 118 existing interaction zones.
     for name,x,y in [
         ('Academy',22054,-7752),('Opera',36329,-11400),('Opera',36329,-5550),
@@ -181,11 +199,12 @@ def lighting(by_label,atmosphere):
     nav.set_actor_location(u.Vector(860,11200,0),False,True)
     sun=by_label['DirectionalLight']
     sun.modify()
-    sun.set_actor_rotation(u.Rotator(pitch=-30,yaw=145,roll=0),False)
+    sun.set_actor_rotation(u.Rotator(pitch=-SUN_ELEVATION,yaw=180+SUN_AZIMUTH,roll=0),False)
     light=sun.get_component_by_class(u.DirectionalLightComponent)
-    light.set_editor_properties(dict(intensity=8.9,light_color=u.Color(255,234,207,255),
-                                     light_source_angle=1.45,contact_shadow_length=.012,
-                                     cast_cloud_shadows=True,cloud_shadow_strength=.48,
+    light.set_editor_properties(dict(intensity=18.,light_color=u.Color(255,207,151,255),
+                                     light_source_angle=2.15,contact_shadow_length=.024,
+                                     volumetric_scattering_intensity=1.35,
+                                     cast_cloud_shadows=True,cloud_shadow_strength=.27,
                                      cloud_shadow_extent=5.,cloud_shadow_map_resolution_scale=1.5,
                                      shadow_bias=.32,shadow_slope_bias=.38,shadow_sharpen=.18,
                                      enable_light_shaft_occlusion=True,
@@ -194,8 +213,8 @@ def lighting(by_label,atmosphere):
     sky=by_label['SkyLight']
     sky.modify()
     sky.get_component_by_class(u.SkyLightComponent).set_editor_properties(
-        dict(intensity=1.46,lower_hemisphere_is_black=True,
-             lower_hemisphere_color=u.LinearColor(.145,.129,.123,1)))
+        dict(intensity=1.18,lower_hemisphere_is_black=True,
+             lower_hemisphere_color=u.LinearColor(.17,.113,.106,1)))
     cloud=by_label['VolumetricCloud']
     cloud.modify()
     cloud.get_component_by_class(u.VolumetricCloudComponent).set_editor_properties(
@@ -204,15 +223,15 @@ def lighting(by_label,atmosphere):
     fog.modify()
     fog.set_actor_location(u.Vector(45000,11000,1000),False,True)
     fog.get_component_by_class(u.ExponentialHeightFogComponent).set_editor_properties(
-        dict(fog_density=.041,fog_height_falloff=.19,start_distance=2900,
-             enable_volumetric_fog=True,volumetric_fog_distance=17000.,
-             volumetric_fog_extinction_scale=.62,volumetric_fog_scattering_distribution=.54,
-             fog_inscattering_luminance=u.LinearColor(.5,.61,.81,1)))
+        dict(fog_density=.038,fog_height_falloff=.24,start_distance=900,
+             enable_volumetric_fog=True,volumetric_fog_distance=19000.,
+             volumetric_fog_extinction_scale=.72,volumetric_fog_scattering_distribution=.68,
+             fog_inscattering_luminance=u.LinearColor(.66,.48,.55,1)))
     post=by_label['PostProcessVolume']
     post.modify()
     settings=post.get_editor_property('settings')
     for key,value in dict(auto_exposure_min_brightness=.78,auto_exposure_max_brightness=.78,
-                          auto_exposure_bias=.14,bloom_intensity=.6,ambient_occlusion_intensity=1.,
+                          auto_exposure_bias=.08,bloom_intensity=.82,ambient_occlusion_intensity=1.,
                           ambient_occlusion_radius=145.,ambient_occlusion_power=1.8,
                           screen_space_reflection_quality=80.,screen_space_reflection_intensity=95.,
                           screen_space_reflection_max_roughness=.57,vignette_intensity=.29,
@@ -248,6 +267,25 @@ def placements(pots):
             px=round(x+scale*(dx*geo.cos(angle)-dy*geo.sin(angle)))
             py=round(y+scale*(dy*geo.cos(angle)+dx*geo.sin(angle)))
             yield 'Steam',px,py,z+dz*scale*height,0,1,'Steam',1
+
+
+def place_actor(existing,kit,label,name,x,y,z,yaw,scale,group,height):
+    loc,rot=u.Vector(x,y,z),u.Rotator(yaw=yaw)
+    a=existing.get(label)
+    if not a:
+        a=actors.spawn_actor_from_class(u.StaticMeshActor,loc,rot)
+        a.set_actor_label(label)
+        a.set_folder_path('PCSP_City/Victoria/'+group)
+    a.modify()
+    a.set_editor_property('is_spatially_loaded',False)
+    a.set_actor_location_and_rotation(loc,rot,False,True)
+    a.set_actor_scale3d(u.Vector(scale,scale,scale*height))
+    comp=a.static_mesh_component
+    comp.set_static_mesh(kit[name])
+    solid=group not in ('Vista','Skyline','Backdrop','Stonework','Standards','Steam','Garlands','Balloons')
+    comp.set_collision_profile_name('BlockAll' if solid else 'NoCollision')
+    comp.set_editor_property('cast_shadow',group not in ('Vista','Skyline','Backdrop','Steam','Balloons'))
+    a.set_editor_property('tags',['PCSP.City.Obstacle'] if group in ('Civic','Homes','Street','Infill','Market') else [])
 
 
 def populate(mats,kit,pots):
@@ -288,22 +326,7 @@ def populate(mats,kit,pots):
         label=f'Victoria_{group}_{x}_{y}'
         assert label not in wanted,label
         wanted.add(label)
-        loc,rot=u.Vector(x,y,z),u.Rotator(yaw=yaw)
-        a=existing.get(label)
-        if not a:
-            a=actors.spawn_actor_from_class(u.StaticMeshActor,loc,rot)
-            a.set_actor_label(label)
-            a.set_folder_path('PCSP_City/Victoria/'+group)
-        a.modify()
-        a.set_editor_property('is_spatially_loaded',False)
-        a.set_actor_location_and_rotation(loc,rot,False,True)
-        a.set_actor_scale3d(u.Vector(scale,scale,scale*height))
-        comp=a.static_mesh_component
-        comp.set_static_mesh(kit[name])
-        solid=group not in ('Vista','Skyline','Backdrop','Stonework','Standards','Steam')
-        comp.set_collision_profile_name('BlockAll' if solid else 'NoCollision')
-        comp.set_editor_property('cast_shadow',group not in ('Vista','Skyline','Backdrop','Steam'))
-        a.set_editor_property('tags',['PCSP.City.Obstacle'] if group in ('Civic','Homes','Street','Infill','Market') else [])
+        place_actor(existing,kit,label,name,x,y,z,yaw,scale,group,height)
     for label,a in existing.items():
         if str(a.get_folder_path()).startswith('PCSP_City/Victoria/') and label not in wanted:
             obsolete.append(a)

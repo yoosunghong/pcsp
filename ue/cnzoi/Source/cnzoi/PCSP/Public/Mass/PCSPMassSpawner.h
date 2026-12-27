@@ -61,6 +61,7 @@ public:
 	int32 GetSpawnedEntityCount() const { return SpawnedEntities.Num(); }
 	float GetRepresentationScale() const { return FMath::Max(0.1f, RepresentationScale); }
 	void GetAllAgentSnapshots(TArray<FPCSPMassAgentSnapshot>& OutSnapshots) const;
+	float GetCrowdPresence(const FVector& Listener) const;
 	bool FindNearestAgent(const FVector& Origin, int32& OutStableIndex, float& OutDistanceSq) const;
 
 	/**
@@ -244,6 +245,10 @@ private:
 		bool bValid = false;
 	};
 	TArray<FRepresentationSample> RepresentationSamples;
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<class UCanalRig>> CloseCast;
+	bool bSelectedInCast = false;
+	bool bCanalCrowd = false;
 
 	/** Stable index occupying each instance slot; guards redundant custom-data writes. */
 	TArray<TArray<int32>> AutoPlayKeysByCategory;

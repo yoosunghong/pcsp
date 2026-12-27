@@ -9,7 +9,7 @@ SLATE, TILE, COPPER = '435065', 'af513c', '468584'
 WALLS = ['decbae','b4bbc4','d89c76','efe0bd','bd7863','99acb3']
 GLASS = ['374354','425368','63798a','273342','435468','c78b5d']
 # Vertex alpha selects a surface response in the material.
-PLAIN, MASONRY, ROOF, PANE, LIT, LEAF, BRASS = range(7)
+PLAIN, MASONRY, ROOF, PANE, LIT, LEAF, BRASS, LINEN, TIMBER = range(9)
 
 
 class Mesh:
@@ -114,12 +114,39 @@ class Mesh:
             for side in (-1,1):
                 self.box(x+side*r*.82,-22,z-66,23,45,40,STONE)
         if awning:
+            self.canopy(x,-4,z+h+44,2*r+40,128,78,awning,9)
+            for sign in (-1,1):
+                u=x+sign*r
+                self.bar((u,-15,z+h-113),(u,-129,z+h-35),3,IRON)
+                self.box(u,-24,z-28,18,42,h+22,'47313a',TIMBER)
+            self.box(x,-19,z-38,2*r+27,38,32,'46303a',TIMBER)
+            self.box(x,-35,z-13,2*r+31,12,5,GOLD)
+
+    def canopy(self,x,y,z,width,depth,drop,tone,stripes):
+        """Quarter-ellipse canvas, lined underside and a piped scalloped hem."""
+        def cloth(points,colour):
+            self.face(points,colour,LINEN)
+            self.face(points[::-1],colour,LINEN)
+        for i in range(stripes):
+            left=x-width/2+i*width/stripes
+            right=left+width/stripes
+            col=tone if i%2==0 else IVORY
             for j in range(7):
-                a=x+(j-3.5)*(2*r+40)/7
-                b=a+(2*r+40)/7
-                col=awning if j%2==0 else IVORY
-                self.face([(a,-132,z+h-44),(b,-132,z+h-44),(b,-4,z+h+32),(a,-4,z+h+32)],col)
-                self.panel((a+b)/2,-132,z+h-66,b-a,22,col)
+                angle=j*pi/12
+                v=y-depth*sin(angle)
+                h=z-drop*(1-cos(angle))
+                if j:
+                    cloth([(left,v,h),(right,v,h),(right,py,pz),(left,py,pz)],col)
+                py,pz=v,h
+            for j in range(6):
+                u=left+(right-left)*j/5
+                bottom=h-12-12*sin(j*pi/5)
+                if j:
+                    cloth([(px,v,low),(u,v,bottom),(u,v,h),(px,v,h)],col)
+                    self.face([(px,v-.6,low),(u,v-.6,bottom),
+                               (u,v-.6,bottom+2),(px,v-.6,low+2)],GOLD)
+                px,low=u,bottom
+        self.bar((x-width/2,y-depth+5,z-drop),(x+width/2,y-depth+5,z-drop),4,IRON)
 
     def crest(self,x,y,z,r,paint):
         # Enamel cartouche with a gilded rose compass.
@@ -284,9 +311,22 @@ def residence(w,d,floors,style,landmark=''):
                     door = i==count//2
                     m.window(x,42 if door else 77,min(117,pitch*.35),264 if door else 219,
                              IRON if door else rng.choice(GLASS),True,False,
-                             None if door or landmark else [TILE,COPPER,'374772'][style%3])
+                             None if door or landmark else
+                             ['8b303c','346364','354567','925031'][(style+side+i//3)%4])
                     if door:
                         m.gate(x,style)
+                        if not landmark:
+                            # Enamel blade sign, both faces readable along the street.
+                            m.bar((x+132,-28,389),(x+132,-174,389),5,IRON)
+                            for v in (-154,-82):
+                                m.bar((x+132,v,388),(x+132,v,347),2,GOLD)
+                            m.box(x+132,-118,260,10,99,91,IRON)
+                            for sign in (-1,1):
+                                sx,sy=x+sign*6+132,-118
+                                m.frame(sin(a)*depth/2+sx*cos(a)-sy*sin(a),
+                                        -cos(a)*depth/2+sx*sin(a)+sy*cos(a),a+sign*pi/2)
+                                m.crest(0,0,306,46,('793843',COPPER,SLATE)[style%3])
+                            m.frame(sin(a)*depth/2,-cos(a)*depth/2,a)
                         for j in range(3):
                             m.box(x,-90+j*25,j*14,300-16*j,180-50*j,14,STONE)
                 else:
@@ -429,8 +469,14 @@ def tree(autumn):
                     m.face([(cx-vx,cy-vy,cz-vz),(cx+vx,cy+vy,cz+vz),
                             (cx+dx+vx,cy+dy+vy,cz+dz+vz),
                             (cx+dx-vx,cy+dy-vy,cz+dz-vz)],col,LEAF)
+    # Fallen leaves around the tree grate. The road sits 15 cm below the walks.
+    for i in range(85):
+        a,r=rng.uniform(0,tau),rng.uniform(137,274)
+        m.frame(r*cos(a),r*sin(a),rng.uniform(0,tau))
+        z=2+rng.uniform(0,2)
+        col=rng.choice(['995525','bb5929','e8aa49','edc573','857534'])
+        m.face([(-9,0,z+2),(0,-4,z+1),(8,0,z+3),(1,5,z)],col)
     return m
-
 
 
 def lamp():
@@ -511,6 +557,156 @@ def orrery():
     return m
 
 
+def tea_cart():
+    """Painted tea merchant's barrow, with spoked wheels and a brass samovar."""
+    m=Mesh()
+    blue,wood,red='253857','84492f','993a42'
+    for x in (-99,99):
+        m.bar((x,-80,48),(x,80,48),7,IRON)
+        for side in (-1,1):
+            y=side*74
+            hub=(x,y,48)
+            m.bar((x,y-11,48),(x,y+11,48),12,GOLD,12)
+            def rim(j,r,offset=0):
+                a=tau*j/28
+                return x+r*cos(a),y+offset*side,48+r*sin(a)
+            for i in range(28):
+                m.bar(rim(i,43),rim(i+1,43),5.5,IRON,7)
+                m.bar(rim(i,40,4),rim(i+1,40,4),2.1,GOLD)
+                if i%2:
+                    m.bar(hub,rim(i,41),2.5,wood)
+    m.box(0,0,45,278,119,64,blue)
+    for z in (47,99):
+        m.box(0,0,z,282,124,6,GOLD)
+    for x in (-130,-59,59,130):
+        m.box(x,0,52,6,126,48,wood,TIMBER)
+    m.crest(0,-61,76,21,'802e3a')
+    for z,w,d,h,c in [(105,314,153,8,wood),(113,318,157,4,GOLD),(117,316,155,5,'b88457')]:
+        m.box(0,0,z,w,d,h,c,TIMBER if c!=GOLD else BRASS)
+    for x in (-134,134):
+        for y in (-53,53):
+            m.drum(x,y,122,4,158,wood,n=10,kind=TIMBER)
+            for z in (122,141,217,256):
+                m.drum(x,y,z,7,9,GOLD,5)
+            m.bar((x,y,206),(x*.63,y,262),3,GOLD)
+        m.bar((x,-92,230),(x,92,230),4,GOLD)
+    m.box(0,0,253,300,129,12,blue)
+    m.box(0,0,261,306,134,5,GOLD)
+    for angle in (0,pi):
+        m.frame(0,0,angle)
+        m.canopy(0,0,298,338,106,68,'39547c',13)
+        for x in (-112,112):
+            m.drum(x,-71,211,11,20,'ffd984',15,8,LIT)
+            m.drum(x,-71,231,18,14,IRON,5,8)
+            m.drum(x,-71,245,2,15,GOLD)
+    m.frame(0,0,0)
+    m.bar((-176,0,298),(176,0,298),4,GOLD)
+    # Ribbed tea urn, spout and handles.
+    for z,r,h,top,col in [(122,21,6,18,GOLD),(128,13,8,19,IRON),(136,19,13,26,GOLD),
+                           (149,26,33,23,'ae633c'),(182,25,4,26,GOLD),(186,24,10,7,IRON),
+                           (196,7,7,4,GOLD)]:
+        m.drum(89,0,z,r,h,col,top,24,BRASS)
+    for i in range(16):
+        a=tau*i/16
+        m.bar((89+26*cos(a),26*sin(a),149),(89+23*cos(a),23*sin(a),182),1,GOLD)
+    m.bar((89,0,152),(89,-41,152),4,GOLD)
+    m.drum(89,-41,145,4,17,GOLD)
+    for s in (-1,1):
+        m.bar((89+s*18,0,154),(89+s*35,0,172),3,GOLD)
+        m.bar((89+s*35,0,172),(89+s*18,0,180),3,GOLD)
+    m.box(-49,29,122,135,35,36,wood,TIMBER)
+    for i in range(6):
+        x=i*22-104
+        for z,y in [(122,-7),(158,28)]:
+            col=[red,'588681',IVORY,blue,'ab682d'][int(i+z)%5]
+            m.drum(x,y,z,10,24,col,n=16)
+            m.drum(x,y,z+24,11,4,GOLD,n=16)
+            m.panel(x,y-10.5,z+7,11,9,IVORY)
+    m.box(-49,-39,122,131,39,2,IVORY,LINEN)
+    m.panel(-49,-79,93,131,30,IVORY,LINEN)
+    m.box(-49,-67,122,131,25,2,IVORY,LINEN)
+    for i in range(5):
+        x=28*i-105
+        m.drum(x,-44,124,13,2,'e8ddcc',n=16)
+        m.drum(x,-44,126,6,12,IVORY,10,16)
+        m.drum(x,-44,138,10,1,GOLD,n=16)
+        m.drum(x,-44,139,8,1,'713226',n=16)
+        m.bar((x+7,-44,129),(x+14,-44,134),1.3,GOLD)
+        m.bar((x+14,-44,134),(x+8,-44,136),1.3,GOLD)
+    return m
+
+
+def festival_post():
+    """Separate footings keep the walkable span out of the obstacle bounds."""
+    m=Mesh()
+    for z,r,h,top,c in [(0,39,34,32,IRON),(34,25,127,18,IRON),(161,23,11,23,GOLD),
+                        (172,13,624,9,IRON),(796,24,38,17,GOLD),(834,16,78,2,IRON)]:
+        m.drum(0,0,z,r,h,c,top)
+    return m
+
+
+def festoon():
+    m=Mesh()
+    for side in (-1,1):
+        y=side*1370
+        m.bar((0,y,785),(0,y-side*210,785),6,IRON)
+        m.bar((0,y,647),(0,y-side*170,785),5,GOLD)
+        for facing in (-1,1):
+            m.frame(0,y-side*106,facing*pi/2)
+            m.panel(0,-2,469,134,311,'923640',LINEN)
+            m.face([(-67,-2,469),(0,-2,395),(67,-2,469)],'923640',LINEN)
+            m.crest(0,-4,602,55,'762a3b')
+            for x in (-58,58):
+                m.panel(x,-4,467,4,307,GOLD)
+        m.frame(0,0,0)
+    for i in range(41):
+        t=i/20-1
+        y=1370*t
+        z=653+172*t*t
+        if i:
+            m.bar(prev,(0,y,z),2.4,IRON)
+        prev=(0,y,z)
+        if abs(t)>.8:
+            continue
+        if i%2:
+            col=('a12e39','d79934','345671','d19047')[(i//2)%4]
+            p=[(0,y-27,z-6),(13,y+4,z-94),(0,y+27,z-6)]
+            m.face(p,col,LINEN)
+            m.face(p[::-1],col,LINEN)
+            m.bar((0,y-27,z-6),(0,y+27,z-6),3,GOLD)
+            m.bar((0,y,z-6),(0,y,z),2,IRON)
+        else:
+            m.drum(0,y,z-16,5,17,IRON)
+            m.drum(0,y,z-33,7,18,'ffd884',10,8,LIT)
+    return m
+
+
+def aerostat():
+    """Gored silk envelope, gilded hoops, suspended wicker basket and burner."""
+    m=Mesh()
+    profile=[(135,0),(183,106),(420,444),(575,738),(612,980),
+             (568,1160),(463,1303),(298,1402),(136,1447),(31,1456)]
+    for i in range(16):
+        def p(l,rad,h):
+            a=tau*(i+l/3)/16
+            return rad*cos(a),rad*sin(a),h
+        col=['923144',IVORY,'294568',IVORY][i%4]
+        for j,((r,z),(r2,z2)) in enumerate(zip(profile,profile[1:])):
+            for k in range(3):
+                d=r*.024
+                m.face([p(k,r+(k!=0)*d,z),p(k+1,r+(k!=2)*d,z),
+                        p(k+1,r2+(k!=2)*r2*.024,z2),p(k,r2+(k!=0)*r2*.024,z2)],
+                       GOLD if j in (0,7) else col,LINEN)
+            m.bar(p(0,r,z),p(0,r2,z2),6,GOLD)
+        if i%2==0:
+            m.bar(p(0,135,0),p(0,99,-217),5,IRON)
+    m.drum(0,0,1455,36,31,GOLD,11)
+    m.drum(0,0,-311,84,102,'925634',104,16,TIMBER)
+    m.drum(0,0,-227,108,22,GOLD,n=16)
+    m.drum(0,0,-124,43,125,'ffdd9a',68,8,LIT)
+    return m
+
+
 def kiosk():
     """Twelve-sided florist with a scalloped canopy and brass crest."""
     m=Mesh()
@@ -540,33 +736,57 @@ def terrace():
         m.drum(x,0,0,59,13,IRON)
         m.drum(x,0,13,8,271,IRON)
         m.drum(x,0,88,102,12,STONE,n=24)
-        m.drum(x,0,100,92,3,'996845',n=24)
+        m.drum(x,0,100,92,3,'996845',n=24,kind=TIMBER)
+        m.drum(x,0,86,103,5,GOLD,n=24)
+        for z in (12,75,109,210,246):
+            m.drum(x,0,z,13,8,GOLD,10)
         for i in range(16):
             def rim(k):
                 a=k*tau/16
                 return (x+241*cos(a),241*sin(a),250)
             col=IVORY if i%2 else 'ab4135'
             a,b=rim(i),rim(i+1)
-            m.face([a,b,(x,0,347)],col)
-            m.face([b,a,(x,0,338)],col)
-            m.face([(*a[:2],229),(*b[:2],229),b,a],col)
+            m.face([a,b,(x,0,347)],col,LINEN)
+            m.face([b,a,(x,0,338)],col,LINEN)
+            for k in range(7):
+                px,py,_=rim(i+k/6)
+                h=237-17*sin(k*pi/6)
+                if k:
+                    m.face([(lx,ly,lh),(px,py,h),(px,py,250),(lx,ly,250)],col,LINEN)
+                    m.bar((lx,ly,lh),(px,py,h),1.4,GOLD,4)
+                lx,ly,lh=px,py,h
             m.bar(a,(x,0,341),2,IRON,4)
         m.drum(x,0,345,12,42,GOLD,3)
         for dy in [-145,145]:
             for side in (-1,1):
-                m.box(x+side*36,dy,0,8,71,52,IRON)
-            m.box(x,dy,52,89,84,10,'845136')
-            m.box(x,dy*1.23,61,92,10,58,'ab6343')
-            m.drum(x+39,dy*.39,104,11,19,IVORY,n=10)
-            m.drum(x+39,dy*.39,124,9,2,'683d23',n=10)
+                u=x+side*35
+                for delta in (-1,1):
+                    m.bar((u,dy+delta*37,0),(u,dy+delta*29,55),4,IRON)
+                m.bar((u,dy*1.19,54),(u,dy*1.28,124),4,IRON)
+                m.drum(u,dy*1.28,124,6,9,GOLD,3)
+            for k in range(6):
+                m.box(x,dy-35+14*k,52,87,12,7,'955336',TIMBER)
+            for k in range(3):
+                m.box(x,dy*(1.22+.025*k),77+15*k,81,7,12,'ab6343',TIMBER)
+            m.drum(x+28,dy*.39,103,17,3,IVORY,n=16)
+            m.drum(x+28,dy*.39,106,7,13,IVORY,10,16)
+            m.drum(x+28,dy*.39,119,9,1,'683d23',n=16)
+            m.drum(x-28,dy*.39,103,22,3,IVORY,n=16)
+            for j in range(3):
+                m.drum(x-29+8*cos(j*2.1),dy*.39+8*sin(j*2.1),106,8,8,'d08a42',5,9)
     for x in (-536,536):
         m.box(x,0,0,81,493,59,STONE)
         for i in range(8):
             y=i*58-209
-            m.drum(x,y,57,47,77,'446936',36,9)
-            m.drum(x,y,134,37,22,'799545',14,9)
-            for dx in (-15,17):
-                m.drum(x+dx,y,152,14,13,'ed8067' if i%2 else IVORY,8,7)
+            for j in range(9):
+                u=x+24*cos(j*2.4)
+                v=y+21*sin(j*2.4)
+                z=89+15*sin(j*3.3+i)
+                m.drum(u,v,55,15,z-55,'3a5331',24,7)
+                m.drum(u,v,z,24,23,'718436',8,7)
+                for k in range(3):
+                    m.drum(u+8*cos(k*2),v+8*sin(k*2),z+18,7,11,
+                           ['c24952',IVORY,'eb984d'][(i+j)%3],4,6)
     return m
 
 

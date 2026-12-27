@@ -1,4 +1,5 @@
 #include "UI/PCSPDemoHUDWidgetBase.h"
+#include "PCSPDemoPlayerController.h"
 #include "Sim/PCSPPerfSamplerSubsystem.h"
 #include "Blueprint/WidgetLayoutLibrary.h"
 #include "Rendering/DrawElements.h"
@@ -29,21 +30,28 @@ int32 UPCSPDemoHUDWidgetBase::PaintAnalytics(const FGeometry& Geometry,
 			Geometry.ToPaintGeometry(FVector2D(1.f, 1.f), FSlateLayoutTransform(FVector2D(X, Y) / DPI)),
 			Value, Font, ESlateDrawEffect::None, Color);
 	};
+	const FLinearColor Brass(1.f,.73f,.32f);
+	if (DemoController && !bShowDetails && !bShowPerformance)
+	{
+		Layer = PaintCanal(Geometry, Elements, Layer);
+		if (DemoController->InStreet()) { return Layer; }
+	}
 	if (!bShowPerformance)
 	{
 		const float W = FMath::Clamp(Pixels.X * 0.29f, 280.f, 370.f);
 		const float X = Pixels.X - W - 20.f;
 		const float Y = bShowDetails ? 64.f : Pixels.Y - 264.f;
 		const float H = bShowDetails ? FMath::Clamp(Pixels.Y - 136.f, 180.f, 680.f) : 192.f;
-		Box(X, Y, W, H, FLinearColor(0.018f, 0.025f, 0.04f, 0.95f));
-		Text(X + 12.f, Y + 10.f, bShowDetails ? TEXT("ALL NPC ACTIONS / expanded") : TEXT("ALL NPC ACTIONS / live"), White);
+		Box(X, Y, W, H, FLinearColor(0.009f, 0.027f, 0.042f, 0.93f));
+		Box(X, Y, W, 1, Brass);
+		Text(X + 12.f, Y + 10.f, bShowDetails ? TEXT("DISTRICT ACTIVITY    /    ALL") : TEXT("DISTRICT ACTIVITY    /    LIVE"), Brass);
 		const int32 Count = RunSnapshot.CurrentActionDistribution.Num();
 		const int32 Visible = bShowDetails ? Count : FMath::Min(5, Count);
 		const float RowHeight = bShowDetails ? FMath::Min(27.f, (H - 57.f) / FMath::Max(1, Count)) : 22.f;
 		auto Row = [&](int32 Index, const FString& Label, int32 N, float Fraction, FLinearColor Color)
 		{
 			const float RowY = Y + 38.f + Index * RowHeight;
-			Text(X + 12.f, RowY, Label, White, 10);
+			Text(X + 12.f, RowY, FName::NameToDisplayString(Label, false), White, 10);
 			const float BarX = X + 146.f;
 			const float BarW = FMath::Max(20.f, W - 207.f);
 			Box(BarX, RowY + 4.f, BarW, 8.f, FLinearColor(0.12f, 0.15f, 0.19f));
@@ -64,7 +72,7 @@ int32 UPCSPDemoHUDWidgetBase::PaintAnalytics(const FGeometry& Geometry,
 				RunSnapshot.AgentCount > 0 ? static_cast<float>(Others) / RunSnapshot.AgentCount : 0.f, Muted);
 		}
 		if (Count == 0) { Text(X + 12.f, Y + 43.f, TEXT("Waiting for NPCs..."), Muted); }
-		Text(X + 12.f, Y + H - 20.f, FString::Printf(TEXT("%d NPCs  |  100%% scale  |  Details expands"), RunSnapshot.AgentCount), Muted, 10);
+		Text(X + 12.f, Y + H - 21.f, bShowDetails ? TEXT("Share of all residents") : TEXT("Open Details to see every activity"), Muted, 10);
 		return Layer + 2;
 	}
 

@@ -44,6 +44,173 @@ Use this file to record completed UE5 work, important implementation decisions, 
 - Measured in a separate worktree, because switching the branch of the main
   checkout changes the code under a queued benchmark.
 
+## 2026-12-27 - Victoria street HUD and ElevenLabs sound
+
+- Added Slate art and matching UMG hit regions for the live population and
+  policy, time, weather and camera return. The street controls and a north-up
+  district schematic track the viewport and player. The first capture still
+  showed the outlines of the previous buttons. Disabled their brush drawing
+  while the new controls are painted. Detail and evaluation panels retain
+  their diagnostic layout.
+- Generated nine recordings with ElevenLabs SFX v3. The two ambience loops
+  read rain intensity and cached crowd positions. The shoe and clothing
+  cues use the existing gait phase. A separate random stream varies pitch.
+  There are no online calls during gameplay. See the [authoring and test
+  guide](docs/guides/canal-cast.md) and `Content/PCSP/Canal/Audio`.
+- The first real-time offscreen recording was silent due to application focus.
+  Using `-DeterministicAudio` for the test kept the game and system audio
+  settings unchanged. The checker now tests the recording as well as events.
+  Listen to `Saved/BouncedWavFiles/CanalMix.wav` and inspect
+  `Saved/Canal/Frame3.png`. Both outputs are local to this worktree.
+- UE 5.9 Win64 Development editor build, three pipeline tests, sound bank
+  import, fresh-load verification and the 1,024-person game smoke passed.
+  See `Saved/Logs/pipeline_bake_audio.log`, `pipeline_verify_cast.log`
+  and `CanalGame.log`. Packaged build playback remains untested.
+
+## 2026-12-27 - Third-person exploration with the supplied cast
+
+- Extended the Visual map's V / Walk mode with either Shift key, mouse-wheel
+  camera distance and viewport focus for Space after using the sky or Walk
+  buttons. The observer remains the default. See the [controls and rebuild
+  steps](docs/guides/canal-cast.md).
+- Converted the supplied skinned FBXs using Blender 5.2. The new Player,
+  CitizenA and CitizenB assets are 174, 168 and 182 cm tall before world
+  scaling. The files contain no animation clips. The runtime poses use the
+  imported skin weights, relaxed arm rest poses, the average toe direction
+  and root-relative hip motion. The legacy assets remain in the project.
+- Even and odd Mass IDs use A and B at both viewing distances. The first
+  import rejected three non-manifold edges on A. The proxy exporter now
+  splits the extra faces into islands, preserving UVs and motion weights.
+  Explicit frame-zero binding removed the FBX warnings. Both cast bake and
+  fresh-load verification finished with zero errors and warnings. See
+  `Saved/Logs/pipeline_bake_cast.log` and `Saved/Logs/pipeline_verify_cast.log`.
+- The UE 5.9 Win64 Development editor build and three pipeline tests passed.
+  The game smoke now sends simulated key events through the controller.
+  In the Visual map at 3x scale, walking reached 495 and sprinting reached
+  1470 world units per second. The run covered WASD, Shift, jump, landing,
+  1,006 instanced citizens plus 18 close rigs, and return to citizen follow.
+  See `Saved/Logs/CanalGame.log`, `Saved/Canal/Frame3.png`, `Jump.png` and
+  `Backstep.png`. The character changes leave the policy contract unchanged.
+  Packaged performance and clothing intersections remain follow-up checks.
+
+## 2026-12-26 - Golden-hour promenade on the Visual map
+
+- Integrated the promenade with the Canal cast and atmosphere from
+  `3f984b3`. Rebuilt the eight overlapping material graphs and set the
+  editor collection defaults to the saved sun direction and sunset grade.
+  Play still starts on Day. Press T twice for Sunset. The runtime rig
+  retains depth-tested precipitation, snow cover and the other light presets.
+  The promenade previews below predate the integration.
+- The merged UE 5.9 editor build, three pipeline tests, cast and map checks
+  passed. The 1,024-person weather study verified eight captures, street
+  movement and a return to follow mode. See `Saved/verifyMerged.log`,
+  `Saved/Logs/CanalGame.log` and `Saved/Canal/ClearSunset.png`.
+- Rebuilt the 12 residential and shop meshes with lined curved awnings,
+  scalloped hems, timber trim and gilded projecting signs. Added tableware,
+  slatted seating, flowers, finer foliage silhouettes and fallen leaves.
+  The saved Victoria kit now contains 38 static meshes. Eight tea carts and
+  12 separate posts have obstacle bounds. Six festoons and six aerostats
+  have no collision. The playable blocks, rooftop start and policy contract
+  are unchanged.
+- The sun is 9.5 degrees above the eastern boulevard. The light, canal and
+  façade shaders share one direction. Reworked fog, skylight, lamps, colour
+  grading and stone relief. Some water stays in low spots between showers.
+  The first rendered pass had a pale specular highlight and coarse leaf
+  cards. Added warm highlight grading and a multi-leaf mask.
+- Initial sandboxed inspection stalled during engine startup. Repeated
+  with the installed UE 5.9 commandlet. A fresh load of the saved map
+  passed `tools/verify_victorian_city.py` with zero errors or warnings.
+  `Saved/victoria-audit.json` records 559 obstacle footprints, 118 zones,
+  1,704 interaction slots and zero violations of the 105 cm clearance.
+  See `Saved/verifyWest.txt` and [the editing guide](docs/guides/victorian-city.md).
+- Offscreen 1920 × 1080 previews in `Saved/Promenade*.png` and
+  `docs/guides/victorian-*.png` show the market, arcade, canal and roofs.
+  These editor captures omit the crowd and precede the last moves of a
+  distant festoon and a western cart. The script includes the same market
+  framing in rain.
+- Rendered 12 s movement checks with 1,024 Mass entities and seed 17.
+  In `Saved/PCSP/Logs/20261226_025337`, one sampled centre crossed a cart
+  footprint. Moved three carts closer to the kerb. The next session
+  (`20261226_025714`) had no sampled centres inside carts but one inside
+  a post. Shifted that span from X = 66600 to X = 66200 based on both runs.
+  Session `20261226_025930` showed a stationary agent inside the western
+  cart on two samples. Moved it to (36000, -1310), clear of the sampled
+  routes from all three sessions. This only checks sampled positions and
+  does not guarantee continuous clearance or separation between agents.
+- Final rendered run `Saved/PCSP/Logs/20261226_030146` completed with
+  1,024 of 1,024 moving over 1 m, 392 arrivals and one failed route attempt.
+  No sampled centre fell inside a new cart or post in 11 snapshots.
+  The closest centre came within 57 cm of a post. Agent collision remains
+  off, with 1,575 overlapping pair samples. Longer runs and crowd
+  separation remain open. No packaged-build performance claim.
+
+## 2026-12-26 - Victoria weather and lighting
+
+- Added a local `ACanalWeather` rig for the Visual map. Sun direction,
+  angular size, fill and volumetric fog follow the time and cloud cover.
+  Twelve reusable lights select nearby sockets from 110 street and bridge
+  fixtures. The Mass, policy, action and observation contracts are unchanged.
+- The weather bake generates the 27,300 depth-tested precipitation quads,
+  three wind-driven volumes and updated surface graphs. Powder coverage
+  follows slope, wind patches, paving seams and rail wear. The preset
+  controls cover, with no persistent accumulation, melting or roof collision.
+  See [weather controls and rebuild steps](docs/guides/canal-cast.md).
+- The first build found mixed float and double arguments in the shower
+  curve. Matching the world clock precision fixed the compile failure.
+  The first night study had weak distant flakes. Adjusted projected sizes,
+  translucency lighting, foliage frost and shadow colour for the second pass.
+  The second capture ran before shader compilation finished and showed
+  fallback materials. Repeated the study with synchronous shader compilation
+  for that process only.
+- Win64 Development editor build succeeded. MCP `bake_weather` and fresh
+  process `verify_cast` both completed with zero errors and warnings.
+  Logs are under `Saved/Logs/pipeline_*.log`. The three offline MCP tests
+  passed. The extended game smoke stores eight 1280×720 views under
+  `Saved/Canal` and records the active presets in `Saved/Logs/CanalGame.log`.
+  The final `check_canal_smoke.py` passed with 1,006 instances and 18
+  close rigs, movement at 297 cm/s, eight matching captures and follow
+  restored. [Night snow](docs/guides/victoria-snow-night.png) and
+  [sunset rain](docs/guides/victoria-rain-sunset.png) are saved in the guide.
+  Shipping cook, GPU profiling and long-running automatic weather cycles
+  remain untested.
+
+## 2026-12-26 - Victoria street view, crowd and atmosphere
+
+- Added original Blender-generated Lyra, Iris, Bram and Celia rigs, UV atlases,
+  masked metal response, procedural skeletal motion and three reduced crowd
+  meshes. Runtime packages live in `Content/PCSP/Canal`. See the
+  [controls, asset recipe and MCP configuration](docs/guides/canal-cast.md).
+- The observer can possess a separate walking character and restore the free
+  camera. The clock and precipitation buttons change light and material
+  parameters independently. They have no effect on simulation time or policy
+  inputs. The renamed actor observation constant remains 33. No research
+  contract, training or model changes.
+- A first Blender pass exposed a NumPy/vector mismatch. The first UE bake
+  saved array element copies without retaining the material references.
+  Writing the full slot array back fixed this. The first rendered street view
+  showed category mannequins and weak night lighting, leading to the three
+  reduced meshes, character fill and a wider orbit.
+- The independent stdio server supports build, bake, verify and status.
+  Replaced an incomplete slow initial build with a unity build, fixed the
+  observation constant name collision and HUD format checking, and used
+  UTF-8 stdout for the local CLI. Win64 Development editor build succeeded.
+  The installed Fab plugin reports a ToolsetRegistry dependency warning.
+  Offline server tests passed (3). Both asset commandlets completed with
+  zero errors and warnings. Logs are under `Saved/Logs/pipeline_*.log`.
+- Rendered the Visual map at 1280 × 720. `tools/check_canal_smoke.py`
+  verified 1,006 instanced residents and 18 rigs, movement at 297 uu/s,
+  independent sky changes, a live HUD and return to follow. The first
+  reduced meshes needed a V coordinate flip to match FBX texture orientation.
+  A street crossing also exposed player overlap, so near rigs ease sideways
+  around the walkable avatar in street view only. This visual offset does
+  not move the Mass entity.
+  Captures are in `Saved/Canal/Frame{1,3,5,7}.png` and the game log is
+  `Saved/Logs/CanalGame.log`.
+- Follow up with a packaged performance run and a cloth collision pass.
+  Preserve the prior baseline by setting `pcsp.CanalCast 0` before spawning.
+  The visual budget and materials change GPU load. Existing performance
+  results apply to the old presentation.
+
 ## 2026-12-25 - UE 5.9 scaling baseline with tracked provenance
 
 - Added `tools/run_scaling_benchmark.py`: sequential, interleaved Actor/Mass runs
