@@ -99,8 +99,9 @@ void APCSPDemoPlayerController::UpdateStreet(float Dt)
         return float(IsInputKeyDown(Plus)) - float(IsInputKeyDown(Minus));
     };
     // The mouse orbits the camera. Hold Alt to free the pointer for the HUD buttons.
-    const bool bPointer = IsInputKeyDown(EKeys::LeftAlt) || IsInputKeyDown(EKeys::RightAlt);
+    const bool bPointer = IsInputKeyDown(EKeys::LeftAlt) || IsInputKeyDown(EKeys::RightAlt) || bMenuOpen;
     SetStreetCursor(bPointer);
+    if (bMenuOpen || IsPaused()) { return; }
     float X = 0, Y = 0;
     if (!bPointer) { GetInputMouseDelta(X,Y); }
     const FRotator Current = GetControlRotation().GetNormalized();

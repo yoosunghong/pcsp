@@ -944,9 +944,7 @@ void UPCSPMassSimulationProcessor::FlushTelemetry(UWorld& World, float NowSecond
 		WindowObservationBuilds, MeanObservationMicros, WindowCitySnapshotMicros,
 		WindowRouteMoves, WindowRouteBlocked,
 		FrameOrigin.X, FrameOrigin.Y, FrameExtent.X, FrameExtent.Y);
-	FFileHelper::SaveStringToFile(Line, *Path,
-		FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM,
-		&IFileManager::Get(), FILEWRITE_Append | FILEWRITE_AllowRead);
+	UPCSPTrajectoryLogComponent::WriteSessionLog(Line, Path, FILEWRITE_Append | FILEWRITE_AllowRead);
 
 	if (PendingTrajectoryLines.Num() > 0)
 	{
@@ -958,9 +956,7 @@ void UPCSPMassSimulationProcessor::FlushTelemetry(UWorld& World, float NowSecond
 		}
 		const FString TrajectoryPath = UPCSPTrajectoryLogComponent::GetSessionDir()
 			/ TEXT("mass_trajectories.jsonl");
-		if (FFileHelper::SaveStringToFile(TrajectoryBlob, *TrajectoryPath,
-			FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM,
-			&IFileManager::Get(), FILEWRITE_Append | FILEWRITE_AllowRead))
+		if (UPCSPTrajectoryLogComponent::WriteSessionLog(TrajectoryBlob, TrajectoryPath, FILEWRITE_Append | FILEWRITE_AllowRead))
 		{
 			PendingTrajectoryLines.Reset();
 		}
@@ -971,9 +967,7 @@ void UPCSPMassSimulationProcessor::FlushTelemetry(UWorld& World, float NowSecond
 	{
 		const FString AuditPath = UPCSPTrajectoryLogComponent::GetSessionDir() / TEXT("mass_routes.jsonl");
 		const FString AuditText = FString::Join(PendingRouteAuditLines, TEXT("\n")) + TEXT("\n");
-		FFileHelper::SaveStringToFile(AuditText, *AuditPath,
-			FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM,
-			&IFileManager::Get(), FILEWRITE_Append | FILEWRITE_AllowRead);
+		UPCSPTrajectoryLogComponent::WriteSessionLog(AuditText, AuditPath, FILEWRITE_Append | FILEWRITE_AllowRead);
 		PendingRouteAuditLines.Reset();
 	}
 	WindowRouteMoves = 0;

@@ -49,6 +49,8 @@ public:
 	void CycleCount();
 	void CycleSeed();
 	void StartVariant(int32 NewVariant);
+	/** Reopens the map as the ordinary 1,024-resident demo and then shows this view (0 observe, 1 walk, 2 compare, 3 performance). */
+	void RestartDemo(int32 View);
 	void ApplyPolicySettings() const;
 	bool IsActorVariant() const { return Axis == 1 && Variant == 0; }
 	EPCSPPolicyMode PolicyMode() const;
@@ -67,6 +69,10 @@ public:
 	float DurationSeconds = 30.f;
 	bool bConfigured = false;
 	bool bShowHUD = false;
+	/** The current world was started by a comparison variant and may hold another population or policy. */
+	bool bEvaluationWorld = false;
+	int32 OpenView = INDEX_NONE;
+	bool bMenuSeen = false;
 	bool bHasCamera = false;
 	FVector CameraLocation = FVector::ZeroVector;
 	FRotator CameraRotation = FRotator::ZeroRotator;

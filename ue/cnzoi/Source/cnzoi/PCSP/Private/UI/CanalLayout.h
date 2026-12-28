@@ -12,9 +12,9 @@ struct FCanalLayout
 
     FVector2D ButtonOrigin(int32 I) const
     {
-        return {Width - (I == 0 ? 533 : I == 1 ? 345 : 165), 19};
+        return {Width - (I == 0 ? 533 : I == 1 ? 345 : I == 2 ? 165 : 681), 19};
     }
-    FVector2D ButtonSize(int32 I) const { return {I == 0 ? 174. : I == 1 ? 167. : 143., 49}; }
+    FVector2D ButtonSize(int32 I) const { return {I == 0 ? 174. : I == 1 ? 167. : I == 2 ? 143. : 134., 49}; }
 
     static constexpr float Margin = 23, Top = 98, Rail = 434, ActivityHeight = 240;
     float CardHeight() const { return FMath::Min(775.f, Height - Top - 110); }
@@ -35,5 +35,21 @@ struct FCanalLayout
     FVector2D Cell(int32 Index, int32 Count) const
     {
         return {ReportX() + 26 + Index*(CellWidth(Count)+12), Top + (Count == 5 ? 18 : 72)};
+    }
+
+    // Menu: four views, six settings, close.
+    static constexpr int32 MenuViews = 4, MenuSettings = 6, MenuCount = 11;
+    static constexpr float MenuWidth = 1240, MenuHeight = 690;
+    FVector2D Menu() const { return {(Width - MenuWidth) * .5, (Height - MenuHeight) * .5 + 20}; }
+    FVector2D MenuButton(int32 I) const
+    {
+        if (I < MenuViews) { return Menu() + FVector2D(28, 128 + I*96); }
+        I -= MenuViews;
+        if (I < MenuSettings) { return Menu() + FVector2D(28 + (I%3)*400, 536 + (I/3)*58); }
+        return Menu() + FVector2D(MenuWidth - 228, 28);
+    }
+    FVector2D MenuButtonSize(int32 I) const
+    {
+        return I < MenuViews ? FVector2D(520, 84) : I < MenuViews + MenuSettings ? FVector2D(384, 46) : FVector2D(200, 46);
     }
 };

@@ -164,9 +164,7 @@ void APCSPAgentSpawner::BeginPlay()
 		AgentCount + MassEntityCount, AgentCount, MassEntityCount, AgentCount + MassEntityCount,
 		RandomSeed, SpawnRadius,
 		bSpawnOnNavMesh ? TEXT("true") : TEXT("false"), *PersonaIdsJson);
-	FFileHelper::SaveStringToFile(ConfigBlob, *ConfigPath,
-		FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM,
-		&IFileManager::Get(), FILEWRITE_None);
+	UPCSPTrajectoryLogComponent::WriteSessionLog(ConfigBlob, ConfigPath, FILEWRITE_None);
 
 	if (MassEntityCount > 0)
 	{

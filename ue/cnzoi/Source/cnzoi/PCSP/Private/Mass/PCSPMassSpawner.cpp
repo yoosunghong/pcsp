@@ -617,9 +617,7 @@ int32 APCSPMassSpawner::SpawnMassEntities()
 		*UPCSPPolicySubsystem::GetActiveAblationTag(),
 		*UPCSPPolicySubsystem::ActionSelectionName(),
 		NeedMin, NeedMax);
-	FFileHelper::SaveStringToFile(Config, *ConfigPath,
-		FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM,
-		&IFileManager::Get(), FILEWRITE_None);
+	UPCSPTrajectoryLogComponent::WriteSessionLog(Config, ConfigPath, FILEWRITE_None);
 
 	UE_LOG(LogTemp, Log, TEXT("PCSPMassSpawner: spawned %d background entities (%s)"),
 		SpawnedEntities.Num(), RepresentationName);

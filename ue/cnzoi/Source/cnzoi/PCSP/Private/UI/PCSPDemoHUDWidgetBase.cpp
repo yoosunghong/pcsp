@@ -1,6 +1,7 @@
 #include "UI/PCSPDemoHUDWidgetBase.h"
 #include "CanalLayout.h"
 #include "CanalPainter.h"
+#include "CanalText.h"
 
 #include "Agent/PCSPAgentCharacter.h"
 #include "Agent/PCSPDemoPlayerController.h"
@@ -505,9 +506,30 @@ void UPCSPDemoHUDWidgetBase::ToggleDetails()
 
 void UPCSPDemoHUDWidgetBase::TogglePerformance()
 {
-	bShowPerformance = !bShowPerformance;
+	ShowPerformance(!bShowPerformance);
+}
+
+void UPCSPDemoHUDWidgetBase::ShowPerformance(bool bShow)
+{
+	if (bShowPerformance && !bShow && DemoController) { DemoController->LeaveEvaluationCamera(); }
+	bShowPerformance = bShow;
+	bShowDetails = false;
 	RefreshHud();
 }
+
+// A clicked button keeps the keyboard, and Tab or Space would then act on it instead of the game.
+void UPCSPDemoHUDWidgetBase::ReturnFocus() { UWidgetBlueprintLibrary::SetFocusToGameViewport(); }
+void UPCSPDemoHUDWidgetBase::MenuToggle() { DemoController->ToggleMenu(); }
+void UPCSPDemoHUDWidgetBase::MenuObserve() { DemoController->ShowView(0); }
+void UPCSPDemoHUDWidgetBase::MenuWalk() { DemoController->ShowView(1); }
+void UPCSPDemoHUDWidgetBase::MenuCompare() { DemoController->ShowView(2); }
+void UPCSPDemoHUDWidgetBase::MenuPerformance() { DemoController->ShowView(3); }
+void UPCSPDemoHUDWidgetBase::MenuPolicy() { DemoController->HandleCyclePolicyMode(); }
+void UPCSPDemoHUDWidgetBase::MenuQuality() { DemoController->CycleQuality(); }
+void UPCSPDemoHUDWidgetBase::MenuLanguage() { DemoController->ToggleLanguage(); }
+void UPCSPDemoHUDWidgetBase::MenuPause() { DemoController->TogglePause(); }
+void UPCSPDemoHUDWidgetBase::MenuRestart() { DemoController->RestartDemo(); }
+void UPCSPDemoHUDWidgetBase::MenuQuit() { DemoController->QuitDemo(); }
 
 void UPCSPDemoHUDWidgetBase::EvaluatePersona()
 {
@@ -638,11 +660,24 @@ void UPCSPDemoHUDWidgetBase::BuildPortfolioView()
 		Caption->SetRenderOpacity(0.f);
 		Control->SetBackgroundColor(FLinearColor::Transparent);
 		PortfolioCanvas->AddChildToCanvas(Control);
+		Control->OnClicked.AddUniqueDynamic(this, &UPCSPDemoHUDWidgetBase::ReturnFocus);
 		return Control.Get();
 	};
 	AddButton(CanalControls[0], TEXT("Clock"), TEXT("Time"))->OnClicked.AddUniqueDynamic(this, &UPCSPDemoHUDWidgetBase::CycleSky);
 	AddButton(CanalControls[1], TEXT("Forecast"), TEXT("Sky"))->OnClicked.AddUniqueDynamic(this, &UPCSPDemoHUDWidgetBase::CycleRain);
 	AddButton(CanalControls[2], TEXT("Street"), TEXT("Walk"))->OnClicked.AddUniqueDynamic(this, &UPCSPDemoHUDWidgetBase::ToggleStreetView);
+	AddButton(CanalControls[3], TEXT("Menu"), TEXT("Menu"))->OnClicked.AddUniqueDynamic(this, &UPCSPDemoHUDWidgetBase::MenuToggle);
+	AddButton(MenuButtons[0], TEXT("MenuObserve"), TEXT("Observe"))->OnClicked.AddUniqueDynamic(this, &UPCSPDemoHUDWidgetBase::MenuObserve);
+	AddButton(MenuButtons[1], TEXT("MenuWalk"), TEXT("Walk"))->OnClicked.AddUniqueDynamic(this, &UPCSPDemoHUDWidgetBase::MenuWalk);
+	AddButton(MenuButtons[2], TEXT("MenuCompare"), TEXT("Compare"))->OnClicked.AddUniqueDynamic(this, &UPCSPDemoHUDWidgetBase::MenuCompare);
+	AddButton(MenuButtons[3], TEXT("MenuPerformance"), TEXT("Performance"))->OnClicked.AddUniqueDynamic(this, &UPCSPDemoHUDWidgetBase::MenuPerformance);
+	AddButton(MenuButtons[4], TEXT("MenuPolicy"), TEXT("Decisions"))->OnClicked.AddUniqueDynamic(this, &UPCSPDemoHUDWidgetBase::MenuPolicy);
+	AddButton(MenuButtons[5], TEXT("MenuQuality"), TEXT("Graphics"))->OnClicked.AddUniqueDynamic(this, &UPCSPDemoHUDWidgetBase::MenuQuality);
+	AddButton(MenuButtons[6], TEXT("MenuLanguage"), TEXT("Language"))->OnClicked.AddUniqueDynamic(this, &UPCSPDemoHUDWidgetBase::MenuLanguage);
+	AddButton(MenuButtons[7], TEXT("MenuPause"), TEXT("Pause"))->OnClicked.AddUniqueDynamic(this, &UPCSPDemoHUDWidgetBase::MenuPause);
+	AddButton(MenuButtons[8], TEXT("MenuRestart"), TEXT("Restart"))->OnClicked.AddUniqueDynamic(this, &UPCSPDemoHUDWidgetBase::MenuRestart);
+	AddButton(MenuButtons[9], TEXT("MenuQuit"), TEXT("Quit"))->OnClicked.AddUniqueDynamic(this, &UPCSPDemoHUDWidgetBase::MenuQuit);
+	AddButton(MenuButtons[10], TEXT("MenuClose"), TEXT("Close"))->OnClicked.AddUniqueDynamic(this, &UPCSPDemoHUDWidgetBase::MenuToggle);
 	AddButton(DockButtons[0], TEXT("PortfolioPin"), TEXT("Pin"))->OnClicked.AddUniqueDynamic(this, &UPCSPDemoHUDWidgetBase::PinComparison);
 	AddButton(DockButtons[1], TEXT("PortfolioClear"), TEXT("Clear pin"))->OnClicked.AddUniqueDynamic(this, &UPCSPDemoHUDWidgetBase::ClearComparison);
 	AddButton(DockButtons[2], TEXT("PortfolioCamera"), TEXT("Follow"))->OnClicked.AddUniqueDynamic(this, &UPCSPDemoHUDWidgetBase::ToggleThirdPersonCamera);
@@ -689,7 +724,7 @@ void UPCSPDemoHUDWidgetBase::ToggleStreetView()
 
 void UPCSPDemoHUDWidgetBase::HandleWorldClickSurfaceClicked()
 {
-	if (DemoController)
+	if (DemoController && !DemoController->IsMenuOpen())
 	{
 		DemoController->SelectAgentUnderCursor();
 	}
@@ -717,24 +752,47 @@ void UPCSPDemoHUDWidgetBase::RefreshPortfolioView()
 		if (Text->GetText().ToString() != Value) { Text->SetText(FText::FromString(Value)); }
 	};
 
+	const bool Menu = DemoController->IsMenuOpen();
 	const bool Street = DemoController->InStreet();
-	const bool Performance = !Street && bShowPerformance;
+	const bool Performance = !Street && !Menu && bShowPerformance;
 	const bool Details = !Street && !Performance && bShowDetails;
 	const TCHAR* Times[] = {TEXT("Day"), TEXT("Morning"), TEXT("Sunset"), TEXT("Night")};
+	const TCHAR* TimesKo[] = {TEXT("낮"), TEXT("아침"), TEXT("노을"), TEXT("밤")};
 	const TCHAR* Skies[] = {TEXT("Auto"), TEXT("Clear"), TEXT("Rain"), TEXT("Snow")};
-	Caption(CanalControls[0], Times[DemoController->TimePreset]);
-	Caption(CanalControls[1], Skies[DemoController->WeatherPreset]);
-	Caption(CanalControls[2], Street ? TEXT("Return") : TEXT("Walk"));
-	for (int32 I=0; I<3; ++I) { Place(CanalControls[I], L.ButtonOrigin(I), L.ButtonSize(I)); }
+	const TCHAR* SkiesKo[] = {TEXT("자동"), TEXT("맑음"), TEXT("비"), TEXT("눈")};
+	const bool Ko = CanalText::Korean();
+	Caption(CanalControls[0], (Ko ? TimesKo : Times)[DemoController->TimePreset]);
+	Caption(CanalControls[1], (Ko ? SkiesKo : Skies)[DemoController->WeatherPreset]);
+	Caption(CanalControls[2], Street ? TR("Return", "나가기") : TR("Walk", "걷기"));
+	Caption(CanalControls[3], TR("Menu", "메뉴"));
+	for (int32 I=0; I<4; ++I) { Place(CanalControls[I], L.ButtonOrigin(I), L.ButtonSize(I), !Menu); }
+
+	const auto* Eval = GetGameInstance()->GetSubsystem<UPCSPEvaluationSubsystem>();
+	const bool Paused = DemoController->IsPaused();
+	const FString Levels[] = {TR("Low", "낮음"), TR("Medium", "중간"), TR("High", "높음")};
+	const FString MenuCaptions[] = {
+		TR("Observe", "관찰하기"), TR("Walk", "걸어 보기"), TR("Compare", "두 주민 비교"), TR("Performance", "성능 비교"),
+		TR("Decisions:  ", "판단 방식:  ") + CanalText::Policy(UPCSPPolicySubsystem::GetPolicyMode()),
+		TR("Graphics:  ", "그래픽:  ") + Levels[APCSPDemoPlayerController::GetQuality()],
+		TR("한국어로 보기", "Switch to English"),
+		Paused ? TR("Resume time", "다시 진행") : TR("Pause time", "일시정지"),
+		TR("Restart from the beginning", "처음부터 다시 시작"), TR("Quit", "종료"),
+		Eval && !Eval->bMenuSeen ? TR("Start", "시작하기") : TR("Continue", "계속하기")};
+	for (int32 I=0; I<L.MenuCount; ++I)
+	{
+		Caption(MenuButtons[I], MenuCaptions[I]);
+		Place(MenuButtons[I], L.MenuButton(I), L.MenuButtonSize(I), Menu);
+	}
 
 	DockButtons[0]->SetIsEnabled(AgentSnapshot.PersonaId > 0);
 	DockButtons[1]->SetIsEnabled(HasPinnedComparison());
-	Caption(DockButtons[2], DemoController->IsThirdPersonCameraActive() ? TEXT("Free view") : TEXT("Follow"));
-	Caption(DockButtons[3], bShowDetails ? TEXT("Overview") : TEXT("Details"));
-	Caption(DockButtons[4], Performance ? TEXT("Back") : TEXT("Performance"));
-	for (int32 I=0; I<5; ++I) { Place(DockButtons[I], L.DockButton(I), L.DockButtonSize(), !Street); }
+	Caption(DockButtons[0], TR("Pin", "고정"));
+	Caption(DockButtons[1], TR("Clear pin", "고정 해제"));
+	Caption(DockButtons[2], DemoController->IsThirdPersonCameraActive() ? TR("Free view", "자유 시점") : TR("Follow", "따라가기"));
+	Caption(DockButtons[3], bShowDetails ? TR("Overview", "요약") : TR("Details", "자세히"));
+	Caption(DockButtons[4], Performance ? TR("Back", "돌아가기") : TR("Performance", "성능"));
+	for (int32 I=0; I<5; ++I) { Place(DockButtons[I], L.DockButton(I), L.DockButtonSize(), !Street && !Menu); }
 
-	const auto* Eval = GetGameInstance()->GetSubsystem<UPCSPEvaluationSubsystem>();
 	Place(PerformanceBackground, {L.ReportX(), L.Top}, {L.ReportWidth, L.ReportHeight()}, Performance);
 	const int32 Variants = Eval ? L.VariantCells(Eval->Axis) : 0;
 	for (int32 I=0; I<5; ++I)
@@ -747,12 +805,15 @@ void UPCSPDemoHUDWidgetBase::RefreshPortfolioView()
 	}
 	if (Performance && Eval)
 	{
-		Caption(EvaluationButtons[3], FString::Printf(TEXT("NPCs   %d"), Eval->Count));
-		Caption(EvaluationButtons[4], FString::Printf(TEXT("Seed   %d"), Eval->Seed));
+		Caption(EvaluationButtons[0], TR("1. Persona effect", "1. 페르소나 효과"));
+		Caption(EvaluationButtons[1], TR("2. Execution", "2. 실행 구조"));
+		Caption(EvaluationButtons[2], TR("3. Inference", "3. 추론 방식"));
+		Caption(EvaluationButtons[3], TRF("NPCs   %d", "주민   %d명", Eval->Count));
+		Caption(EvaluationButtons[4], TRF("Seed   %d", "시드   %d", Eval->Seed));
 		for (int32 I=0; I<Variants; ++I)
 		{
-			Caption(VariantButtons[I], Eval->Axis == 2 && I == 2 ? TEXT("Stop & replay fixed inputs")
-				: TEXT("Restart   /   ") + UPCSPEvaluationSubsystem::VariantName(Eval->Axis, I));
+			Caption(VariantButtons[I], Eval->Axis == 2 && I == 2 ? TR("Stop & replay fixed inputs", "멈추고 같은 입력으로 재생")
+				: TR("Restart   /   ", "다시 시작   /   ") + CanalText::Variant(Eval->Axis, I));
 		}
 	}
 
@@ -764,7 +825,7 @@ void UPCSPDemoHUDWidgetBase::RefreshPortfolioView()
 
 	auto UpdateCard = [&](FPCSPResidentCard& Card, const FPCSPHudAgentSnapshot& Snapshot, bool Pinned)
 	{
-		const bool Show = !Street && !Performance && (Pinned ? !Details && HasPinnedComparison()
+		const bool Show = !Menu && !Street && !Performance && (Pinned ? !Details && HasPinnedComparison()
 			: Details || Snapshot.PersonaId > 0);
 		// Follow the wrapped content's desired height from the previous layout
 		// pass. Long histories scroll before they reach the chart or dock.
@@ -791,24 +852,21 @@ void UPCSPDemoHUDWidgetBase::RefreshPortfolioView()
 		};
 		if (Snapshot.PersonaId <= 0)
 		{
-			Section(Card.Action, TEXT("Select a resident"), 17);
-			Section(Card.Target, TEXT("Click a resident or press Tab to see their needs, destination and recent decisions."), 14);
-			Section(Card.Portrait, TEXT("Pin saves a snapshot for comparison in Overview."), 14);
+			Section(Card.Action, TR("Select a resident", "주민을 선택하세요"), 17);
+			Section(Card.Target, TR("Click a resident or press Tab to see their needs, destination and recent decisions.", "주민을 클릭하거나 Tab을 누르면 욕구, 목적지, 최근 결정을 볼 수 있습니다."), 14);
+			Section(Card.Portrait, TR("Pin saves a snapshot for comparison in Overview.", "고정을 누르면 지금 상태를 저장해 요약 화면에서 비교합니다."), 14);
 			Section(Card.History, {}, 13);
 			Section(Card.Note, {}, 12);
 			return;
 		}
 
-		auto ActionName = [](EPCSPActionType Action)
-		{
-			return FName::NameToDisplayString(UPCSPAgentDebugViewModel::ActionDisplayName(Action), false);
-		};
+		auto ActionName = [](EPCSPActionType Action) { return CanalText::Action(Action); };
 		const FString Phase = Snapshot.bMassEntity
-			? Snapshot.bMoving ? TEXT("Walking") : Snapshot.bInteracting ? TEXT("Interacting") : TEXT("Choosing a target")
-			: Snapshot.bAffordanceReserved ? TEXT("Reserved / executing") : TEXT("Choosing a target");
+			? Snapshot.bMoving ? TR("Walking", "걷는 중") : Snapshot.bInteracting ? TR("Interacting", "행동 중") : TR("Choosing a target", "목적지 고르는 중")
+			: Snapshot.bAffordanceReserved ? TR("Reserved / executing", "예약 / 행동 중") : TR("Choosing a target", "목적지 고르는 중");
 		FString Target = Phase;
-		if (Snapshot.DistanceToTarget >= 0.f) { Target += FString::Printf(TEXT("   /   %.1f m remaining"), Snapshot.DistanceToTarget / 100.f); }
-		if (Snapshot.CurrentZoneTag.IsValid()) { Target += TEXT("\nTarget   ") + ZoneTagLeaf(Snapshot.CurrentZoneTag); }
+		if (Snapshot.DistanceToTarget >= 0.f) { Target += TRF("   /   %.1f m remaining", "   /   %.1f m 남음", Snapshot.DistanceToTarget / 100.f); }
+		if (Snapshot.CurrentZoneTag.IsValid()) { Target += TR("\nTarget   ", "\n목적지   ") + ZoneTagLeaf(Snapshot.CurrentZoneTag); }
 		Section(Card.Action, ActionName(Snapshot.DesiredAction), 18);
 		Section(Card.Target, Target, 14);
 		FString Description = Snapshot.PersonaText;
@@ -817,7 +875,7 @@ void UPCSPDemoHUDWidgetBase::RefreshPortfolioView()
 			// The legacy card combines action and biography in one string.
 			Description.RemoveFromStart(UPCSPAgentDebugViewModel::ActionDisplayName(Snapshot.DesiredAction) + TEXT("  |  "));
 		}
-		Section(Card.Portrait, FString::Printf(TEXT("Persona #%03d   /   %s"),Snapshot.PersonaId,*Description), 14);
+		Section(Card.Portrait, TRF("Persona #%03d   /   %s", "페르소나 #%03d   /   %s",Snapshot.PersonaId,*Description), 14);
 
 		// Consecutive repeats share one row. Mass entries are decisions, not completions.
 		TArray<FString> Rows;
@@ -828,19 +886,19 @@ void UPCSPDemoHUDWidgetBase::RefreshPortfolioView()
 			while (Last + 1 < Snapshot.RecentEvents.Num()
 				&& Snapshot.RecentEvents[Last + 1].Action == Entry.Action
 				&& Snapshot.RecentEvents[Last + 1].EventType == Entry.EventType) { ++Last; }
-			FString Row = FString::Printf(TEXT("%.1fs"), Entry.TimeSeconds);
-			if (Last > First) { Row += FString::Printf(TEXT(" - %.1fs  (x%d)"), Snapshot.RecentEvents[Last].TimeSeconds, Last - First + 1); }
+			FString Row = TRF("%.1fs", "%.1f초", Entry.TimeSeconds);
+			if (Last > First) { Row += TRF(" - %.1fs  (x%d)", " - %.1f초  (x%d)", Snapshot.RecentEvents[Last].TimeSeconds, Last - First + 1); }
 			Row += TEXT("    ") + ActionName(Entry.Action);
 			if (!Snapshot.bMassEntity) { Row += TEXT(" / ") + UPCSPAgentDebugViewModel::EventDisplayName(Entry.EventType); }
 			Rows.Add(Row);
 			First = Last + 1;
 		}
-		FString History = Snapshot.bMassEntity ? TEXT("Sampled decisions   /   oldest first\n") : TEXT("Recent history   /   oldest first\n");
-		if (Rows.IsEmpty()) { History += TEXT("\nWaiting for the first decision."); }
+		FString History = Snapshot.bMassEntity ? TR("Sampled decisions   /   oldest first\n", "기록된 결정   /   오래된 순\n") : TR("Recent history   /   oldest first\n", "최근 기록   /   오래된 순\n");
+		if (Rows.IsEmpty()) { History += TR("\nWaiting for the first decision.", "\n첫 결정을 기다리는 중입니다."); }
 		for (int32 I=FMath::Max(0,Rows.Num()-6); I<Rows.Num(); ++I) { History += TEXT("\n") + Rows[I]; }
 		Section(Card.History, History, 13);
-		Section(Card.Note, Snapshot.bMassEntity ? TEXT("A decision can still be in progress.")
-			: TEXT("Recorded decisions and interactions."), 12);
+		Section(Card.Note, Snapshot.bMassEntity ? TR("A decision can still be in progress.", "마지막 결정은 아직 진행 중일 수 있습니다.")
+			: TR("Recorded decisions and interactions.", "기록된 결정과 행동입니다."), 12);
 	};
 	UpdateCard(SelectedEvidence, AgentSnapshot, false);
 	UpdateCard(PinnedEvidence, PinnedSnapshot, true);
@@ -1309,7 +1367,7 @@ int32 UPCSPDemoHUDWidgetBase::NativePaint(const FPaintArgs& Args,
 	if (bShowPerformance || (DemoController && DemoController->InStreet())) { return MaxLayer; }
 
 	FVector2D Anchor;
-	if (!GetSelectionMarkerAnchor(Anchor)) { return MaxLayer; }
+	if (DemoController->IsMenuOpen() || !GetSelectionMarkerAnchor(Anchor)) { return MaxLayer; }
 
 	// A slow bob reads as "this one" against a crowd that is itself moving; a
 	// pinned glyph reads as a UI artifact stuck to the screen.

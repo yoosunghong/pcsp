@@ -26,6 +26,7 @@ class APawn;
  *   Shift+Tab   — cycle previous agent
  *   H           — broadcast HUD-visibility toggle
  *   Z           — broadcast zone-overlay toggle
+ *   Esc / M     — menu; 1-4 views; K pause; R restart; L language
  */
 DECLARE_MULTICAST_DELEGATE_OneParam(FOnPCSPObservedAgentChanged, APCSPAgentCharacter* /*NewAgent*/);
 DECLARE_MULTICAST_DELEGATE(FOnPCSPHudToggle);
@@ -48,6 +49,22 @@ public:
 	void CycleTime();
 	void CycleWeather();
 	bool InStreet() const;
+
+	/** 0 observe, 1 walk, 2 compare two residents, 3 performance. Waits for the population if needed. */
+	void ShowView(int32 View);
+	int32 CurrentView() const;
+	void ToggleMenu();
+	bool IsMenuOpen() const { return bMenuOpen; }
+	void TogglePause();
+	void RestartDemo();
+	void ToggleLanguage();
+	/** Low, medium, high. */
+	void CycleQuality();
+	static int32 GetQuality();
+	void QuitDemo();
+	/** Gives the observer its camera back after a recording fixed it in place. */
+	void LeaveEvaluationCamera();
+	void HandleCyclePolicyMode();
 	int32 TimePreset = 0;
 	int32 WeatherPreset = 0;
 
@@ -134,7 +151,6 @@ protected:
 	void HandleToggleHud();
 	void HandleToggleZoneOverlay();
 	/** `P` cycles the runtime policy ablation; see the CVar in PCSPPolicySubsystem. */
-	void HandleCyclePolicyMode();
 	void UpdateMassFollowCamera();
 	void ConfigureFreeCameraPawn(APawn* InPawn) const;
 	void RunMassDemoSmokeCheck();
@@ -160,6 +176,10 @@ protected:
 	TObjectPtr<UPCSPAgentDebugViewModel> ViewModel = nullptr;
 
 	bool bThirdPersonCameraActive = false;
+	bool bMenuOpen = false;
+	int32 WantedView = INDEX_NONE;
+	bool TryView(int32 View);
+	void BeginDemo();
 	FTimerHandle DemoSmokeTimer;
 	int32 DemoSmokeFrame = 0;
 	int32 PerformanceSmokeStep = 0;

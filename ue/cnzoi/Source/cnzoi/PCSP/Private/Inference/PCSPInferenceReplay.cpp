@@ -1,4 +1,5 @@
 #include "Inference/PCSPPolicySubsystem.h"
+#include "UI/CanalText.h"
 #include "Inference/PCSPPersonaCache.h"
 #include "Async/Async.h"
 #include "HAL/PlatformTime.h"
@@ -88,5 +89,5 @@ FString UPCSPPolicySubsystem::RunFixedInputReplay()
 	const FString Path = Dir / (TEXT("fixed_input_") + FGuid::NewGuid().ToString(EGuidFormats::Digits) + TEXT(".json"));
 	FString Json; FJsonSerializer::Serialize(Root, TJsonWriterFactory<>::Create(&Json));
 	if (!FFileHelper::SaveStringToFile(Json, *Path, FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM)) { return TEXT("Replay JSON write failed."); }
-	return FString::Printf(TEXT("Replay: sync %.1f / worker %.1f us/request | %d inputs x 6 | logits match | JSON saved"), SyncUs / (6 * N), BatchUs / (6 * N), N);
+	return TRF("Replay: sync %.1f / worker %.1f us/request | %d inputs x 6 | logits match | JSON saved", "재생: 동기 %.1f / 작업 스레드 %.1f us/요청 | 입력 %d개 x 6회 | 출력 일치 | JSON 저장", SyncUs / (6 * N), BatchUs / (6 * N), N);
 }

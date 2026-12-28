@@ -59,7 +59,7 @@ FString UPCSPTrajectoryLogComponent::GetSessionDir()
 	{
 		const FString Stamp = FDateTime::Now().ToString(TEXT("%Y%m%d_%H%M%S"));
 		Dir = FPaths::ProjectSavedDir() / TEXT("PCSP/Logs") / Stamp;
-		IFileManager::Get().MakeDirectory(*Dir, /*Tree=*/true);
+		if (!PCSP_PORTABLE_DEMO) { IFileManager::Get().MakeDirectory(*Dir, /*Tree=*/true); }
 		UE_LOG(LogTemp, Log, TEXT("PCSPTrajectoryLog: session dir = %s"), *Dir);
 	}
 	return Dir;
@@ -68,7 +68,13 @@ FString UPCSPTrajectoryLogComponent::GetSessionDir()
 void UPCSPTrajectoryLogComponent::SetEvaluationSessionDir(const FString& Directory)
 {
 	SessionDirectory = Directory;
-	IFileManager::Get().MakeDirectory(*SessionDirectory, true);
+	if (!PCSP_PORTABLE_DEMO) { IFileManager::Get().MakeDirectory(*SessionDirectory, true); }
+}
+
+bool UPCSPTrajectoryLogComponent::WriteSessionLog(const FString& Text, const FString& Path, const uint32 WriteFlags)
+{
+	return PCSP_PORTABLE_DEMO || FFileHelper::SaveStringToFile(Text, *Path,
+		FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM, &IFileManager::Get(), WriteFlags);
 }
 
 void UPCSPTrajectoryLogComponent::BeginPlay()
@@ -138,9 +144,7 @@ void UPCSPTrajectoryLogComponent::Flush()
 	for (const FString& L : PendingLines) { Blob += L; Blob += TEXT("\n"); }
 
 	const uint32 Flags = FILEWRITE_Append | FILEWRITE_AllowRead;
-	if (!FFileHelper::SaveStringToFile(Blob, *LogFilePath,
-		FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM,
-		&IFileManager::Get(), Flags))
+	if (!UPCSPTrajectoryLogComponent::WriteSessionLog(Blob, LogFilePath, Flags))
 	{
 		UE_LOG(LogTemp, Warning, TEXT("PCSPTrajectoryLog: failed to write %s"), *LogFilePath);
 		return;

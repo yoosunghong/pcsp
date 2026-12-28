@@ -90,6 +90,7 @@ public:
 	UFUNCTION(BlueprintCallable, Category="PCSP|HUD") void EvaluationVariant0();
 	UFUNCTION(BlueprintCallable, Category="PCSP|HUD") void EvaluationVariant1();
 	UFUNCTION(BlueprintCallable, Category="PCSP|HUD") void EvaluationVariant2();
+	void ShowPerformance(bool bShow);
 	bool IsPerformanceOpen() const { return bShowPerformance; }
 
 	UFUNCTION(BlueprintPure, Category="PCSP|HUD")
@@ -157,9 +158,24 @@ protected:
 	UFUNCTION() void CycleSky();
 	UFUNCTION() void CycleRain();
 	UFUNCTION() void ToggleStreetView();
+	UFUNCTION() void ReturnFocus();
+	UFUNCTION() void MenuToggle();
+	UFUNCTION() void MenuObserve();
+	UFUNCTION() void MenuWalk();
+	UFUNCTION() void MenuCompare();
+	UFUNCTION() void MenuPerformance();
+	UFUNCTION() void MenuPolicy();
+	UFUNCTION() void MenuQuality();
+	UFUNCTION() void MenuLanguage();
+	UFUNCTION() void MenuPause();
+	UFUNCTION() void MenuRestart();
+	UFUNCTION() void MenuQuit();
+	int32 PaintMenu(const FGeometry& Geometry, FSlateWindowElementList& Elements, int32 Layer) const;
+	friend class FPCSPDemoTour;
 	void RefreshPortfolioView();
 	int32 PaintCanal(const FGeometry& Geometry, FSlateWindowElementList& Elements, int32 Layer) const;
-	UPROPERTY(Transient) TObjectPtr<UButton> CanalControls[3];
+	UPROPERTY(Transient) TObjectPtr<UButton> CanalControls[4];
+	UPROPERTY(Transient) TObjectPtr<UButton> MenuButtons[11];
 	int32 PaintAnalytics(const FGeometry& Geometry, FSlateWindowElementList& Elements, int32 Layer) const;
 	void ApplyDefaultPresentation();
 	void RebuildDistributionPanel(UPanelWidget* Panel,

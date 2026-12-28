@@ -1,4 +1,5 @@
 #include "PCSPDemoPlayerController.h"
+#include "Containers/Ticker.h"
 #include "CanalWeather.h"
 #include "AudioMixerBlueprintLibrary.h"
 #include "CanalRig.h"
@@ -33,6 +34,8 @@ APCSPDemoPlayerController::APCSPDemoPlayerController()
 	bEnableClickEvents = true;
 	bEnableMouseOverEvents = true;
 	bAutoManageActiveCameraTarget = false;
+	// A paused district can still be inspected: selection, camera blends and the menu keep working.
+	bShouldPerformFullTickWhenPaused = true;
 }
 
 void APCSPDemoPlayerController::OnPossess(APawn* InPawn)
@@ -77,6 +80,7 @@ void APCSPDemoPlayerController::BeginPlay()
 			DemoHud->AddToPlayerScreen(10);
 		}
 	}
+	BeginDemo();
 	if (FParse::Param(FCommandLine::Get(), TEXT("PCSP_DemoSmoke")))
 	{
 		GetWorld()->GetTimerManager().SetTimer(DemoSmokeTimer, this,
@@ -264,6 +268,37 @@ void APCSPDemoPlayerController::SetupInputComponent()
 	InputComponent->BindKey(EKeys::P,   IE_Pressed, this, &APCSPDemoPlayerController::HandleCyclePolicyMode);
 	InputComponent->BindKey(EKeys::LeftMouseButton, IE_Pressed, this,
 		&APCSPDemoPlayerController::SelectAgentUnderCursor);
+	for (const FKey Key : { EKeys::Escape, EKeys::M })
+	{
+		InputComponent->BindKey(Key, IE_Pressed, this, &APCSPDemoPlayerController::ToggleMenu);
+	}
+	InputComponent->BindKey(EKeys::K, IE_Pressed, this, &APCSPDemoPlayerController::TogglePause);
+	InputComponent->BindKey(EKeys::R, IE_Pressed, this, &APCSPDemoPlayerController::RestartDemo);
+	InputComponent->BindKey(EKeys::L, IE_Pressed, this, &APCSPDemoPlayerController::ToggleLanguage);
+	const FKey ViewKeys[] = { EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four };
+	for (int32 View = 0; View < UE_ARRAY_COUNT(ViewKeys); ++View)
+	{
+		FInputKeyBinding Binding(FInputChord(ViewKeys[View]), IE_Pressed);
+		Binding.KeyDelegate.GetDelegateForManualSet().BindWeakLambda(this, [this, View]() { ShowView(View); });
+		InputComponent->KeyBindings.Add(MoveTemp(Binding));
+	}
+	// Keys arrive inside the world tick, where Mass can be in the middle of a phase: no resident can
+	// be read then, and pausing would leave it stuck there. Each key therefore acts after the frame.
+	for (FInputKeyBinding& Binding : InputComponent->KeyBindings)
+	{
+		Binding.bExecuteWhenPaused = true;
+		// Copies share the bound function, so take it out before binding a new one.
+		const FInputActionUnifiedDelegate Action = Binding.KeyDelegate;
+		Binding.KeyDelegate = FInputActionUnifiedDelegate();
+		Binding.KeyDelegate.GetDelegateForManualSet().BindWeakLambda(this, [this, Action, Key = Binding.Chord.Key]()
+		{
+			FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateWeakLambda(this, [Action, Key](float)
+			{
+				Action.Execute(Key);
+				return false;
+			}));
+		});
+	}
 }
 
 /**
@@ -373,11 +408,6 @@ void APCSPDemoPlayerController::PlayerTick(const float DeltaSeconds)
 {
 	Super::PlayerTick(DeltaSeconds);
 	if (InStreet()) { UpdateStreet(DeltaSeconds); }
-	if (bThirdPersonCameraActive && ObservedMassSpawner.IsValid()
-		&& !(DemoHud && DemoHud->IsPerformanceOpen()))
-	{
-		UpdateMassFollowCamera();
-	}
 }
 
 void APCSPDemoPlayerController::UpdateMassFollowCamera()

@@ -62,9 +62,7 @@ void UPCSPAffordanceSubsystem::SampleOccupancy()
 	if (Blob.IsEmpty()) { return; }
 
 	const uint32 Flags = FILEWRITE_Append | FILEWRITE_AllowRead;
-	FFileHelper::SaveStringToFile(Blob, *OccupancyLogPath,
-		FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM,
-		&IFileManager::Get(), Flags);
+	UPCSPTrajectoryLogComponent::WriteSessionLog(Blob, OccupancyLogPath, Flags);
 }
 
 FString FPCSPZoneSelectionDebug::ToCompactString() const

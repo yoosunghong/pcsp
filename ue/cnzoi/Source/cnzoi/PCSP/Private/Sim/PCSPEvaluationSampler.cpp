@@ -22,6 +22,7 @@
 #include "Misc/Parse.h"
 #include "Containers/Ticker.h"
 #include "TimerManager.h"
+#include "UI/CanalText.h"
 
 void UPCSPPerfSamplerSubsystem::BeginEvaluation()
 {
@@ -41,7 +42,7 @@ void UPCSPPerfSamplerSubsystem::BeginEvaluation()
 	bComparisonWriteError |= !FFileHelper::SaveStringToFile(
 		TEXT("elapsed_s,window_s,frames,process_cpu_pct,fps,decisions,policy_us_total,latency_us_total,failures\n"), *EvaluationResult.CSV);
 	bEvaluationActive = true;
-	Eval->Status = TEXT("Waiting for the full population and navigation...");
+	Eval->Status = TR("Waiting for the full population and navigation...", "모든 주민과 길찾기를 준비하는 중...");
 	Eval->SaveResult(EvaluationResult);
 }
 
@@ -89,11 +90,11 @@ void UPCSPPerfSamplerSubsystem::TickEvaluation(double Now)
 	if (!bPopulationReady)
 	{
 		if (bEvaluationStarted) { EvaluationResult.InvalidReason = TEXT("Population changed"); FinishEvaluation(false); }
-		else { EvaluationReadyAt = 0; Eval->Status = FString::Printf(TEXT("Waiting for NPCs: %d / %d"), Actors + Mass, EvaluationResult.Count); }
+		else { EvaluationReadyAt = 0; Eval->Status = TRF("Waiting for NPCs: %d / %d", "주민 준비 중: %d / %d", Actors + Mass, EvaluationResult.Count); }
 		return;
 	}
 	if (EvaluationReadyAt == 0) { EvaluationReadyAt = Now + Eval->WarmupSeconds; }
-	if (Now < EvaluationReadyAt) { Eval->Status = FString::Printf(TEXT("Warm-up %.1fs / excluded"), EvaluationReadyAt - Now); return; }
+	if (Now < EvaluationReadyAt) { Eval->Status = TRF("Warm-up %.1fs / excluded", "준비 운전 %.1f초 / 기록 제외", EvaluationReadyAt - Now); return; }
 	FIntPoint Size = FIntPoint::ZeroValue;
 	if (auto* Viewport = GetWorld()->GetGameViewport(); Viewport && Viewport->Viewport) { Size = Viewport->Viewport->GetSizeXY(); }
 	const int32 VSync = IConsoleManager::Get().FindConsoleVariable(TEXT("r.VSync"))->GetInt();
@@ -152,7 +153,7 @@ void UPCSPPerfSamplerSubsystem::TickEvaluation(double Now)
 		EvaluationWindowFrames = EvaluationResult.Frames;
 		Eval->SaveResult(EvaluationResult);
 	}
-	Eval->Status = FString::Printf(TEXT("Recording %.1f / %.0fs"), EvaluationResult.Seconds, Eval->DurationSeconds);
+	Eval->Status = TRF("Recording %.1f / %.0fs", "기록 중 %.1f / %.0f초", EvaluationResult.Seconds, Eval->DurationSeconds);
 	if (EvaluationResult.Seconds >= Eval->DurationSeconds) { FinishEvaluation(true); }
 }
 
@@ -177,7 +178,8 @@ void UPCSPPerfSamplerSubsystem::FinishEvaluation(bool bComplete)
 	if (auto* Eval = GetWorld()->GetGameInstance()->GetSubsystem<UPCSPEvaluationSubsystem>())
 	{
 		Eval->SaveResult(EvaluationResult);
-		Eval->Status = bComplete ? TEXT("Complete / select another variant to restart and compare") : EvaluationResult.InvalidReason;
+		Eval->Status = bComplete ? TR("Complete / select another variant to restart and compare", "완료 / 다른 방식을 고르면 다시 시작해 비교합니다")
+			: CanalText::Korean() ? FString(TEXT("기록 중단 / 설정, 시점 또는 정책이 바뀌었습니다")) : EvaluationResult.InvalidReason;
 	}
 	WriteEvaluationSummary();
 	if (bComplete)
