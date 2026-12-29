@@ -183,9 +183,7 @@ void UPCSPPathRequestSchedulerSubsystem::FlushTelemetry()
 		Requests.Num(), WindowPeakDepth, WindowEnqueued, WindowGranted,
 		WindowSubmitted, WindowCancelled, MeanWaitMs, P95WaitMs);
 
-	FFileHelper::SaveStringToFile(Line, *TelemetryPath,
-		FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM,
-		&IFileManager::Get(), FILEWRITE_Append | FILEWRITE_AllowRead);
+	UPCSPTrajectoryLogComponent::WriteSessionLog(Line, TelemetryPath, FILEWRITE_Append | FILEWRITE_AllowRead);
 
 	WindowEnqueued = 0;
 	WindowGranted = 0;

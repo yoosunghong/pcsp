@@ -4,6 +4,11 @@
 #include "GameplayTagContainer.h"
 #include "PCSPTypes.generated.h"
 
+/** 1 only in the downloadable demo (PCSPDemo.Target.cs): opens on the menu and keeps no telemetry. */
+#ifndef PCSP_PORTABLE_DEMO
+#define PCSP_PORTABLE_DEMO 0
+#endif
+
 UENUM(BlueprintType)
 enum class EPCSPActionType : uint8
 {

@@ -6,6 +6,7 @@
 #include "Engine/World.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
+#include "UI/CanalText.h"
 
 float FPCSPEvaluationResult::P95() const
 {
@@ -49,7 +50,7 @@ void UPCSPEvaluationSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 		DurationSeconds = FMath::Clamp(DurationSeconds, 2.f, 600.f);
 		FParse::Value(FCommandLine::Get(), TEXT("PCSP_EvalWarmup="), WarmupSeconds);
 		WarmupSeconds = FMath::Clamp(WarmupSeconds, 1.f, 120.f);
-		bConfigured = bShowHUD = true;
+		bConfigured = bShowHUD = bEvaluationWorld = true;
 		FString RequestedSeries;
 		if (FParse::Value(FCommandLine::Get(), TEXT("PCSP_EvalSeries="), RequestedSeries))
 		{
@@ -109,7 +110,7 @@ void UPCSPEvaluationSubsystem::SelectAxis(int32 NewAxis)
 	if (AxisSeries.Contains(Axis)) { Series = AxisSeries[Axis]; } else { NewSeries(); }
 	bHasCamera = AxisCameras.Contains(Axis);
 	if (bHasCamera) { CameraLocation = AxisCameras[Axis].GetLocation(); CameraRotation = AxisCameras[Axis].Rotator(); CameraFOV = AxisFOVs[Axis]; }
-	Status = TEXT("Choose a variant to restart and record.");
+	Status = TR("Choose a variant to restart and record.", "방식을 고르면 다시 시작해 기록합니다.");
 }
 
 void UPCSPEvaluationSubsystem::CycleCount()
@@ -120,7 +121,7 @@ void UPCSPEvaluationSubsystem::CycleCount()
 	Count = Next;
 	bConfigured = false;
 	NewSeries();
-	Status = TEXT("Population changed. Choose a variant to start a new comparison.");
+	Status = TR("Population changed. Choose a variant to start a new comparison.", "인원을 바꿨습니다. 방식을 고르면 새로 비교합니다.");
 }
 
 void UPCSPEvaluationSubsystem::CycleSeed()
@@ -128,7 +129,7 @@ void UPCSPEvaluationSubsystem::CycleSeed()
 	Seed = (Seed + 1) % 1000;
 	bConfigured = false;
 	NewSeries();
-	Status = TEXT("Seed changed. Choose a variant to start a new comparison.");
+	Status = TR("Seed changed. Choose a variant to start a new comparison.", "시드를 바꿨습니다. 방식을 고르면 새로 비교합니다.");
 }
 
 void UPCSPEvaluationSubsystem::StartVariant(int32 NewVariant)
@@ -144,9 +145,19 @@ void UPCSPEvaluationSubsystem::StartVariant(int32 NewVariant)
 		}
 	}
 	Variant = NewVariant;
-	bConfigured = bShowHUD = true;
-	Status = TEXT("Restarting world...");
+	bConfigured = bShowHUD = bEvaluationWorld = true;
+	Status = TR("Restarting world...", "세계를 다시 시작하는 중...");
 	// Apply only in the destination world's OnWorldBeginPlay, after the old run closes.
+	UGameplayStatics::OpenLevel(GetWorld(), FName(*UGameplayStatics::GetCurrentLevelName(GetWorld(), true)));
+}
+
+void UPCSPEvaluationSubsystem::RestartDemo(int32 View)
+{
+	if (!GetWorld()) { return; }
+	bConfigured = bShowHUD = bEvaluationWorld = false;
+	OpenView = View;
+	IConsoleManager::Get().FindConsoleVariable(TEXT("pcsp.PolicyMode"))->Set(0, ECVF_SetByConsole);
+	IConsoleManager::Get().FindConsoleVariable(TEXT("pcsp.AsyncInference"))->Set(0, ECVF_SetByConsole);
 	UGameplayStatics::OpenLevel(GetWorld(), FName(*UGameplayStatics::GetCurrentLevelName(GetWorld(), true)));
 }
 

@@ -239,8 +239,7 @@ void UPCSPPerfSamplerSubsystem::FlushComparison(double Now)
 void UPCSPPerfSamplerSubsystem::AppendComparisonCSV(const FString& Line)
 {
 	if (ComparisonPath.IsEmpty()) { return; }
-	if (!FFileHelper::SaveStringToFile(Line, *ComparisonPath,
-		FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM, &IFileManager::Get(), FILEWRITE_Append | FILEWRITE_AllowRead))
+	if (!UPCSPTrajectoryLogComponent::WriteSessionLog(Line, ComparisonPath, FILEWRITE_Append | FILEWRITE_AllowRead))
 	{
 		if (!bComparisonWriteError) { UE_LOG(LogTemp, Error, TEXT("PCSPPerformance: cannot write %s"), *ComparisonPath); }
 		bComparisonWriteError = true;
@@ -278,9 +277,7 @@ void UPCSPPerfSamplerSubsystem::FlushWindow()
 		T, N, MeanMs, Percentile(0.50f), Percentile(0.95f), Percentile(0.99f), *WallMs);
 
 	const uint32 Flags = FILEWRITE_Append | FILEWRITE_AllowRead;
-	FFileHelper::SaveStringToFile(Line, *LogFilePath,
-		FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM,
-		&IFileManager::Get(), Flags);
+	UPCSPTrajectoryLogComponent::WriteSessionLog(Line, LogFilePath, Flags);
 
 	WindowMs.Reset();
 	WindowWallMs.Reset();

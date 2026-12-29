@@ -113,6 +113,9 @@ public:
 	static FString GetSessionDir();
 	static void SetEvaluationSessionDir(const FString& Directory);
 
+	/** Writes research telemetry. The downloadable demo keeps none, so there it does nothing and reports success. */
+	static bool WriteSessionLog(const FString& Text, const FString& Path, uint32 WriteFlags);
+
 	UPROPERTY(EditAnywhere, Category="PCSP|Trajectory", meta=(ClampMin="1.0"))
 	float PeriodicFlushSeconds = 5.f;
 

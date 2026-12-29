@@ -2,6 +2,35 @@
 
 Use this file to record completed UE5 work, important implementation decisions, generated artifact paths, failed attempts, and follow-up requirements.
 
+## 2026-12-29 - Downloadable Windows demo
+
+- New `PCSPDemo` Shipping target, `tools/demo/package.ps1` and a bilingual
+  player note. Output is `Saved/Demo/PCSP-Demo-Win64.zip`. See
+  [tools/demo/README.md](tools/demo/README.md). With two game targets, RunUAT
+  now needs an explicit `-target=`.
+- Added a Canal-style menu (Esc or M) with the four views, controls, decision
+  mode, graphics, Korean/English, pause, restart and quit. Keys 1-4, K, R and L
+  do the same directly. The menu opens at start only in `PCSPDemo`.
+- Fixed in every build: key handlers and the follow camera ran inside the world
+  tick, where Mass can be mid-phase and `GetAgentSnapshot` returns false. In the
+  package, Tab, click selection and the follow camera then failed silently, and
+  pausing left every resident unreadable. They now act between frames.
+  Buttons also give the keyboard back to the game after a click.
+- `PCSPDemo` writes no continuous JSONL telemetry (`WriteSessionLog`). The
+  recordings a player starts are still saved.
+- ModelContextProtocol, AllToolsets, RemoteControlComponents and AIAssistant are
+  editor-only in `cnzoi.uproject`. AIAssistant is on by default in 5.9 and pulled
+  the NoRedist ToolsetRegistry runtime module into the game.
+- `-DemoTour=<folder>` presses the real buttons and keys and saves a picture,
+  frame rate and memory per view. Results of the final zip are below.
+- Final zip, extracted to a new folder and run at 1920x1080 on the development PC
+  (High, other work on the machine): 40 of 40 inputs in Korean and in English,
+  80 to 126 fps in the running views, about 3.0 GB peak working set, no open
+  ports. Every screenshot was looked at. 18 `PCSP.*` tests, the build MCP tests
+  and the graphics-only Canal smoke pass.
+- Not checked: a PC without the development tools, another GPU, a real mouse and
+  keyboard session, and the SmartScreen prompt after a browser download.
+
 ## 2026-12-27 - Unclamped 5.9 re-measurement and Insights captures
 
 - Repeated the 24-run matrix with unclamped `wall_ms` logging. All 24 attempts
