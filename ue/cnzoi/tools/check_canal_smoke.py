@@ -33,12 +33,13 @@ for key in "ADS":
 if not re.search(r"Victoria sky: sun=1 fill=1 fog=1 fixtures=[1-9]\d* field=1", text):
     raise SystemExit("Missing Victoria lighting, lamps or precipitation mesh")
 if "PCSP_AudioSmoke" in text:
-    for event in ("bed=SW_Rain", "bed=SW_Crowd", "cue=Walk", "cue=Run", "cue=Cloth", "cue=Jump", "cue=Land"):
+    for event in ("bed=SW_Rain", "bed=SW_Crowd", "cue=Walk", "cue=Run", "cue=Cloth", "cue=Jump", "cue=Land",
+                  "bed=SW_Canal", "cue=Splash", "bed=SW_Wind", "cue=Snow", "citizen=", "interface=Select", "interface=Click", "interface=Page"):
         if "CanalAudio " + event not in text:
             raise SystemExit("Missing audio event " + event)
     jump = text.index("CanalAudio cue=Jump")
     landing = text.index("CanalAudio cue=Land", jump)
-    if re.search(r"CanalAudio cue=(Walk|Run|Cloth)", text[jump:landing]):
+    if re.search(r"CanalAudio cue=(Walk|Run|Cloth|Snow|Splash)", text[jump:landing]):
         raise SystemExit("Footstep fired in mid-air")
     mix = saved/"BouncedWavFiles/CanalMix.wav"
     if mix.stat().st_mtime < (saved/"Canal/Jump.png").stat().st_mtime:

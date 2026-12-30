@@ -2,6 +2,32 @@
 
 Use this file to record completed UE5 work, important implementation decisions, generated artifact paths, failed attempts, and follow-up requirements.
 
+## 2026-12-30 - Straight knees and a full sound bank
+
+- Citizens looked bow-legged. The boots and foot bones point straight ahead
+  (within about 4 degrees), but the leg solver aimed the knees outward: on
+  Citizen B's walk they sat 15 to 20 cm from the centre line with hips at 6 to
+  12 cm. `finish.py` turned rolled legs back by exactly 180 degrees, which kept
+  the remaining error. It now re-solves both legs as a forward hinge in every
+  clip of all three bodies. Hips and feet keep their baked positions. Citizen B's
+  knees now stay at 6 to 10 cm.
+- Raised the citizens' hips at mid stance, shortened Citizen B's stride and
+  calmed their arm swing. Foot slide stays PASS on Citizen B and WARN on Citizen
+  A and the player. The known skin-stretch and overlap FAILs remain.
+- Finding: transit speed is `pcsp.MassMoveSpeed` 260 cm/s at unit scale, above
+  the walk clips (88 and 102 cm/s), so `UCanalRig` shows citizens in transit
+  with the run clip. Speed was not changed because it affects trajectories and
+  comparisons with earlier measurements.
+- Thirteen new ElevenLabs SFX v3 recordings: footsteps for each citizen, snow,
+  splash, wind, birds, canal and three interface cues. See the
+  [guide](docs/guides/canal-cast.md).
+- Renamed two file-scope constants in `CanalText.cpp` that broke the unity
+  editor build with C4459. The smoke sprint lasts 0.8 s instead of 0.4 s, which
+  could end before a running footstep.
+- Checks: editor build, `verify_cast` (22 sounds, 5 loops), 18 `PCSP.*` tests
+  and the rendered game smoke with audio. The sound levels were measured, not
+  judged by ear. The portable demo was not repackaged.
+
 ## 2026-12-29 - Downloadable Windows demo
 
 - New `PCSPDemo` Shipping target, `tools/demo/package.ps1` and a bilingual

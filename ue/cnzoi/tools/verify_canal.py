@@ -1,5 +1,9 @@
 """Load saved packages in a fresh UE commandlet, including texture binds and controls."""
+from pathlib import Path
+import sys
 import unreal as u
+sys.path.insert(0,str(Path(__file__).resolve().parent))
+from generate_canal_audio import CUES,LOOPS
 
 root='/Game/PCSP/Canal/'
 lib=u.EditorAssetLibrary
@@ -26,11 +30,11 @@ for name in ['Player','CitizenA','CitizenB']:
     height=bounds.box_extent.z*2
     assert 160<height<200,(name,height)
     u.log('Canal verified '+name+' height '+str(height))
-for cue in ('Rain','Crowd','WalkL','WalkR','RunL','RunR','Cloth','Jump','Land'):
+for cue in CUES:
     sound=lib.load_asset(root+'Audio/SW_'+cue)
     assert isinstance(sound,u.SoundWave), cue
-    assert sound.get_editor_property('looping') == (cue in ('Rain','Crowd')), cue
-u.log('Canal verified nine sound waves and two loops')
+    assert sound.get_editor_property('looping') == (cue in LOOPS), cue
+u.log('Canal verified %d sound waves and %d loops'%(len(CUES),len(LOOPS)))
 sky=lib.load_asset(root+'MPC_Canal')
 keys={str(p.get_editor_property('parameter_name')) for p in sky.get_editor_property('scalar_parameters')}
 assert keys=={'Snow','Night','Sunset','Morning'}, keys

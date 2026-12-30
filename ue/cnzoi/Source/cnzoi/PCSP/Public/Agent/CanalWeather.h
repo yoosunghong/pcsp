@@ -14,12 +14,20 @@ public:
     virtual void BeginPlay() override;
     virtual void Tick(float Dt) override;
     void Select(int32 Time, int32 Weather);
+    /** One interface cue from the Canal sound bank. Safe in maps without the weather actor. */
+    static void PlayInterface(const UObject* Context, const TCHAR* Name, float Volume = .5f);
 
 private:
     void LoadSounds();
     void UpdateSounds(float Dt);
+    void UpdateCitizenSteps(const FVector& Listener);
     UPROPERTY() TObjectPtr<class UAudioComponent> RainBed;
     UPROPERTY() TObjectPtr<class UAudioComponent> CrowdBed;
+    UPROPERTY() TObjectPtr<class UAudioComponent> WindBed;
+    UPROPERTY() TObjectPtr<class UAudioComponent> BirdBed;
+    UPROPERTY() TObjectPtr<class UAudioComponent> CanalBed;
+    UPROPERTY() TObjectPtr<class USoundAttenuation> StepRange;
+    UPROPERTY() TObjectPtr<class USoundConcurrency> StepLimit;
     UPROPERTY() TMap<FName, TObjectPtr<class USoundWave>> Sounds;
     FRandomStream FoleyRandom{713};
     float CrowdGoal = 0, CrowdLevel = 0, CrowdTimer = 0;

@@ -9,7 +9,8 @@ from pathlib import Path
 
 FPS = 30
 
-# stride = half foot excursion on the ground, cadence = frames per two steps.
+# stride = half foot excursion on the ground, cadence = frames per two steps,
+# low = how far the hips sink at mid stance. Too low and the walk reads as a crouch.
 CAST = {
     "Player": dict(
         walk=dict(frames=28, stride=.30, sway=.022, bounce=.05, yaw=6.5, arm=19, lean=2.5, lift=.075, toe=48),
@@ -17,13 +18,13 @@ CAST = {
         chest=-3, head=-3, raise_=-14, narrow=0),
     # The long skirt is skinned to the thighs, so the stride stays short and neat.
     "CitizenA": dict(
-        walk=dict(frames=28, stride=.25, sway=.018, bounce=.028, yaw=5, arm=13, lean=2, lift=.06, toe=40),
+        walk=dict(frames=28, stride=.25, sway=.018, bounce=.028, low=.018, yaw=5, arm=12, elbow=(20, 10), lean=2, lift=.06, toe=40),
         run=dict(frames=22, stride=.31, duty=.42, bounce=.04, yaw=6, arm=22, lean=7, lift=.17, elbow=62),
         chest=1, head=2, raise_=-12, narrow=0),
     "CitizenB": dict(
-        walk=dict(frames=30, stride=.31, sway=.026, bounce=.036, yaw=6, arm=21, lean=1.5, lift=.07, toe=46),
+        walk=dict(frames=30, stride=.28, sway=.022, bounce=.034, low=.014, yaw=6, arm=17, elbow=(14, 8), lean=1.5, lift=.07, toe=46),
         run=dict(frames=22, stride=.33, duty=.40, bounce=.05, yaw=7, arm=27, lean=8, lift=.21, elbow=68),
-        chest=-2, head=-2, raise_=-19, narrow=.03, knee=-.18),
+        chest=-2, head=-2, raise_=-19, narrow=.03),
 }
 
 
@@ -64,7 +65,7 @@ def gait(name, p, body, run):
     yaw, arm, lean, bounce = p["yaw"], p["arm"], p["lean"], p["bounce"]
     # The pelvis rides ahead of the feet, so the foot lands under the body rather than far in front.
     lead = 0 if run else .02
-    low = .125 if run else .042
+    low = .125 if run else p.get("low", .042)
     ch = {key: [] for key in ("hips.pos", "hips.pos+sway", "hips.rot", "spine.rot", "head.rot",
                               "arm_L", "arm_R", "elbow_L", "elbow_R", "hand_L", "hand_R")}
     for half, side in ((0, 1), (n / 2, -1)):
@@ -99,7 +100,7 @@ def gait(name, p, body, run):
             else:
                 # The hand travels a little farther forward than back and the elbow opens behind.
                 swing = arm * 1.08 if forward else -arm * .82
-                elbow = 30 if forward else 12
+                elbow = p.get("elbow", (30, 12))[0 if forward else 1]
             ch["arm_" + key].append([half, [swing, body["raise_"] + (5 if run else 0), 0], 1])
             ch["elbow_" + key].append([half, [elbow], 1])
             ch["hand_" + key].append([half, [7 if forward else -5], 1])
@@ -114,7 +115,7 @@ def gait(name, p, body, run):
     return {
         "name": name, "frames": n, "loop": True, "kind": "loop", "ground_speed_H": speed,
         # Feet stay on their own tracks and the knees face forward.
-        "leg_spread_gain": 0, "knee_out": body.get("knee", .05), "foot_track_lock": True, "arm_tuck_deg": 14 if run else 0,
+        "leg_spread_gain": 0, "knee_out": .05, "foot_track_lock": True, "arm_tuck_deg": 14 if run else 0,
         "events": {"contact_L": [0], "contact_R": [n // 2], "duty": duty},
         # Chest, arms and hands follow the pelvis in turn.
         "delays": {"spine.rot": 1, "head.rot": 2, "arm_L": 2, "arm_R": 2, "elbow_L": 3, "elbow_R": 3,
