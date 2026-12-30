@@ -30,7 +30,10 @@ ACanalWeather::ACanalWeather()
     Precipitation->SetBoundsScale(40.f);
     RainBed = CreateDefaultSubobject<UAudioComponent>(TEXT("RainBed"));
     CrowdBed = CreateDefaultSubobject<UAudioComponent>(TEXT("CrowdBed"));
-    for (auto* Bed : {RainBed.Get(), CrowdBed.Get()})
+    WindBed = CreateDefaultSubobject<UAudioComponent>(TEXT("WindBed"));
+    BirdBed = CreateDefaultSubobject<UAudioComponent>(TEXT("BirdBed"));
+    CanalBed = CreateDefaultSubobject<UAudioComponent>(TEXT("CanalBed"));
+    for (auto* Bed : {RainBed.Get(), CrowdBed.Get(), WindBed.Get(), BirdBed.Get(), CanalBed.Get()})
     {
         Bed->SetupAttachment(Precipitation);
         Bed->bAutoActivate = false;

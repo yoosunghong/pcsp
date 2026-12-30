@@ -134,6 +134,7 @@ void UCanalRig::Present(const FTransform& Transform, int32 Id, float Speed, bool
         Time = FMath::Fmod(Id * .719f, 30.f);
         Stride = FMath::Frac(Id * .383f);
         Pace = Speed;
+        HeardFoot = PlantedFoot();
         PassingSide = PassingOffset = FVector::ZeroVector;
         LastId = Id;
     }

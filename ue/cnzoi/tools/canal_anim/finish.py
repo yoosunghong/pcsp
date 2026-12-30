@@ -1,4 +1,4 @@
-"""Relax the hands and straighten spun legs in the baked clips, or export them for Unreal. Run in Blender background mode.
+"""Relax the hands and aim the knees forward in the baked clips, or export them for Unreal. Run in Blender background mode.
 
     blender -b --factory-startup --python finish.py -- <Player|CitizenA|CitizenB> <curl|export>
 
@@ -6,12 +6,12 @@
 centimetre-scale FBX per clip and the stride speeds to Saved/Canal.
 """
 import json
-from math import pi, radians
+from math import radians
 from pathlib import Path
 import sys
 
 import bpy
-from mathutils import Matrix, Quaternion
+from mathutils import Matrix, Quaternion, Vector
 
 SAVED = Path(__file__).resolve().parents[2] / "Saved"
 NAME, MODE = sys.argv[sys.argv.index("--") + 1:]
@@ -51,32 +51,54 @@ def curl(arm):
                     key.co.y = key.handle_left.y = key.handle_right.y = poses[name][curve.array_index]
                 curve.update()
     arm.animation_data_create()
-    untwist(arm)
+    hinge(arm)
     arm.animation_data.action = None
     bpy.ops.wm.save_mainfile()
 
 
-def untwist(arm):
-    """Turn spun legs back to face forward.
+def basis(along, across):
+    """Orthonormal frame with its first axis along a bone and its second near the hinge axis."""
+    along = along.normalized()
+    across = (across - along * across.dot(along)).normalized()
+    return Matrix((along, across, along.cross(across))).transposed()
 
-    A rest knee that bends slightly backward makes the leg solver roll the whole leg half a
-    turn about its own axis. The joints land in the right places but the skin wrings at the
-    hip and ankle.
+
+def hinge(arm):
+    """Re-solve both legs so every knee bends straight ahead, like a hinge.
+
+    The IK pole angle is measured from the rest knee. Where that knee is almost straight or
+    bends slightly backward the angle is unreliable, and the legs bow outward or roll about
+    their own axis. Hips and feet keep their baked transforms, so the contacts do not change.
     """
-    half_turn = Matrix.Rotation(pi, 4, "Y")
-    scene = bpy.context.scene
+    bones, scene = arm.data.bones, bpy.context.scene
+    lateral = Vector((1, 0, 0))
     for side in "LR":
-        thigh, knee, foot = (arm.pose.bones[key + side] for key in ("Thigh", "Knee", "Foot"))
+        names = [key + side for key in ("Thigh", "Knee", "Foot")]
+        rest_hip, rest_knee, rest_ankle = (bones[key].head_local for key in names)
+        upper, lower = (rest_knee - rest_hip).length, (rest_ankle - rest_knee).length
+        rest = [basis(rest_knee - rest_hip, lateral), basis(rest_ankle - rest_knee, lateral)]
+        thigh, knee, foot = (arm.pose.bones[key] for key in names)
         for action in clips():
             arm.animation_data.action = action
             arm.animation_data.action_slot = action.slots[0]
-            scene.frame_set(0)
-            if abs(thigh.rotation_quaternion.to_swing_twist("Y")[1]) < pi / 2:
-                continue
             previous = {}
             for frame in range(int(action.frame_range[1]) + 1):
                 scene.frame_set(frame)
-                wanted = [thigh.matrix @ half_turn, knee.matrix @ half_turn, foot.matrix.copy()]
+                planted = foot.matrix.copy()
+                hip, line = thigh.head.copy(), foot.head - thigh.head
+                # The knee follows half of the pelvis turn.
+                pelvis = arm.pose.bones["Hips"].matrix.to_3x3() @ bones["Hips"].matrix_local.to_3x3().inverted()
+                ahead = (Vector((0, -1, 0)) + (pelvis @ Vector((0, -1, 0))).normalized()).normalized()
+                reach = min(line.length, (upper + lower) * .9999)
+                line.normalize()
+                ahead = (ahead - line * ahead.dot(line)).normalized()
+                along = (upper ** 2 - lower ** 2 + reach ** 2) / (2 * reach)
+                joint = hip + line * along + ahead * max(0, upper ** 2 - along ** 2) ** .5
+                axis = ahead.cross(line)
+                turns = [basis(joint - hip, axis) @ rest[0].transposed(),
+                         basis(planted.translation - joint, axis) @ rest[1].transposed()]
+                wanted = [Matrix.Translation(at) @ (turn @ bones[key].matrix_local.to_3x3()).to_4x4()
+                          for at, turn, key in zip((hip, joint), turns, names)] + [planted]
                 for bone, matrix in zip((thigh, knee, foot), wanted):
                     bone.matrix = matrix
                     bpy.context.view_layer.update()
@@ -84,7 +106,7 @@ def untwist(arm):
                         bone.rotation_quaternion.negate()
                     previous[bone.name] = bone.rotation_quaternion.copy()
                     bone.keyframe_insert("rotation_quaternion", frame=frame)
-            print("Untwisted", NAME, action.name, side)
+                    bone.keyframe_insert("location", frame=frame)
 
 
 def export(arm):

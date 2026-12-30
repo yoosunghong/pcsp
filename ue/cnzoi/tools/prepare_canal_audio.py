@@ -2,6 +2,7 @@
 from pathlib import Path
 import numpy as np
 from scipy.io import wavfile
+from generate_canal_audio import LOOPS
 
 src = Path(__file__).resolve().parents[1] / "Saved/Canal/Audio"
 out = src / "Master"
@@ -11,7 +12,7 @@ for path in src.glob("*.wav"):
     assert data.dtype == np.int16 and rate == 44100
     x = data.astype(float) / 32768.
     name = path.stem
-    if name in ("Rain", "Crowd"):
+    if name in LOOPS:
         # Soft limit isolated raindrops without raising the entire bed to their level.
         x = .8 * np.tanh(x * (.052 / np.sqrt(np.mean(x*x))) / .8)
     else:

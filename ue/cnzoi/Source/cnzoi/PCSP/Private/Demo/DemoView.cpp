@@ -1,5 +1,6 @@
 // The parts of the demo controller a first-time player needs: menu, views, pause, restart, quit.
 #include "PCSPDemoPlayerController.h"
+#include "CanalWeather.h"
 #include "Blueprint/WidgetBlueprintLibrary.h"
 #include "Containers/Ticker.h"
 #include "Engine/Engine.h"
@@ -61,6 +62,7 @@ void APCSPDemoPlayerController::BeginDemo()
 void APCSPDemoPlayerController::ToggleMenu()
 {
     bMenuOpen = !bMenuOpen;
+    ACanalWeather::PlayInterface(this, TEXT("Page"), .4f);
     if (!bMenuOpen)
     {
         if (auto* Eval = Evaluation(this)) { Eval->bMenuSeen = true; }

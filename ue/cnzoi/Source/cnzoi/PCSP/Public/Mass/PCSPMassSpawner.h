@@ -62,6 +62,7 @@ public:
 	float GetRepresentationScale() const { return FMath::Max(0.1f, RepresentationScale); }
 	void GetAllAgentSnapshots(TArray<FPCSPMassAgentSnapshot>& OutSnapshots) const;
 	float GetCrowdPresence(const FVector& Listener) const;
+	const TArray<TObjectPtr<class UCanalRig>>& GetCloseCast() const { return CloseCast; }
 	bool FindNearestAgent(const FVector& Origin, int32& OutStableIndex, float& OutDistanceSq) const;
 
 	/**

@@ -15,6 +15,10 @@ public:
     // Both gait clips land the left heel at the start of the cycle and the right at its middle.
     int32 PlantedFoot() const { return Stride < .5f ? -1 : 1; }
     int32 CitizenId() const { return LastId; }
+    int32 CostumeIndex() const { return Costume; }
+    float GroundPace() const { return Pace; }
+    /** True once each time a foot lands. The audio is the only caller. */
+    bool TakeStep() { const bool bStep = HeardFoot != PlantedFoot(); HeardFoot = PlantedFoot(); return bStep; }
     /** Ground speed in cm/s at unit scale at which the walk or run clip plants its feet. */
     float GaitSpeed(bool bRun) const;
     void Animate(float Dt, float Speed, float YawRate, float Vertical, bool bAir, bool bGesture);
@@ -28,6 +32,7 @@ private:
     TSharedPtr<const struct FCanalClips> Clips;
     float PreviousYaw = 0;
     int32 LastId = INDEX_NONE;
+    int32 HeardFoot = -1;
     int32 Costume = INDEX_NONE;
     FVector PassingSide = FVector::ZeroVector;
     FVector PassingOffset = FVector::ZeroVector;

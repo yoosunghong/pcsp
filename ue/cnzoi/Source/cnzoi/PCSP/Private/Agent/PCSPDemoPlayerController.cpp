@@ -1,6 +1,7 @@
 #include "PCSPDemoPlayerController.h"
 #include "Containers/Ticker.h"
 #include "CanalWeather.h"
+#include "Components/Button.h"
 #include "AudioMixerBlueprintLibrary.h"
 #include "CanalRig.h"
 #include "InputKeyEventArgs.h"
@@ -141,7 +142,7 @@ void APCSPDemoPlayerController::BeginPlay()
 					if (!InStreet()) { return; }
 					UE_LOG(LogTemp, Display, TEXT("CanalSmoke sprint=%.1f"), Walker->GetVelocity().Size2D());
 					InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::SpaceBar, IE_Pressed, 1.f));
-				}), .4f, false);
+				}), .8f, false);
 				FTimerHandle AirTimer;
 				GetWorld()->GetTimerManager().SetTimer(AirTimer, FTimerDelegate::CreateWeakLambda(this, [this]()
 				{
@@ -152,7 +153,7 @@ void APCSPDemoPlayerController::BeginPlay()
 					{
 						InputKey(FInputKeyEventArgs::CreateSimulated(Key, IE_Released, 0.f));
 					}
-				}), .8f, false);
+				}), 1.2f, false);
 			}
 			if (Step == 5 && InStreet())
 			{
@@ -195,6 +196,12 @@ void APCSPDemoPlayerController::BeginPlay()
 			if (Step == 8)
 			{
 				UE_LOG(LogTemp, Display, TEXT("CanalSmoke follow=%d"), IsThirdPersonCameraActive());
+				// Press a real button and open the menu once for their sounds.
+				if (UButton* Details = DemoHud ? Cast<UButton>(DemoHud->GetWidgetFromName(TEXT("PortfolioDetails"))) : nullptr)
+				{
+					Details->OnClicked.Broadcast();
+				}
+				ToggleMenu();
 				GetWorld()->GetTimerManager().ClearTimer(DemoSmokeTimer);
 				ConsoleCommand(TEXT("quit"));
 			}
@@ -587,6 +594,10 @@ void APCSPDemoPlayerController::ObserveMassAgent(APCSPMassSpawner* Spawner,
 	if (APCSPMassSpawner* Previous = ObservedMassSpawner.Get(); Previous && Previous != Spawner)
 	{
 		Previous->SetHighlightedAgent(INDEX_NONE);
+	}
+	if (ObservedMassSpawner != Spawner || ObservedMassStableIndex != StableIndex)
+	{
+		ACanalWeather::PlayInterface(this, TEXT("Select"), .42f);
 	}
 	ObservedMassSpawner = Spawner;
 	ObservedMassStableIndex = StableIndex;

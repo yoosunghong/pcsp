@@ -28,13 +28,15 @@ The top ribbon shows the live population and policy. Click the time and weather 
 
 ## Sound
 
-The game uses the nine saved Sound Waves under `Content/PCSP/Canal/Audio`. No API connection or key is needed for play. Rain follows the same intensity as the precipitation shader. The market murmur follows the nearby crowd, with a 5 Hz update using cached Mass positions. Each grounded stride selects a walking or running shoe sample and a separate cloth swish. Takeoff and landing replace footfalls in the air.
+The game uses the 22 saved Sound Waves under `Content/PCSP/Canal/Audio`. No API connection or key is needed for play. Rain follows the same intensity as the precipitation shader. The market murmur follows the nearby crowd, with a 5 Hz update using cached Mass positions. Each grounded stride selects a walking or running shoe sample and a separate cloth swish. Takeoff and landing replace footfalls in the air.
+
+Nearby citizens have their own positional footsteps, played when the visible rig plants a foot: heeled boots for Citizen A and flat boots for Citizen B. They fade out over 20 m, and at most eight play at once. Snow replaces every footstep with a crunch, and rain adds a small splash to the player's steps. Wind follows the snow, birds sing in dry daylight, and the canal is audible within 32 m of the basin. Buttons, resident selection and the menu have short interface cues.
 
 ### Optional sound authoring
 
-The [ElevenLabs sound-effects skill](https://github.com/elevenlabs/skills/tree/main/sound-effects) supplies the generation parameters. Running `python tools/generate_canal_audio.py` with `ELEVENLABS_API_KEY` in the process environment spends credits for missing recordings. It skips existing WAVs in `Saved/Canal/Audio`. Generated takes can vary. Keep the checked-in Sound Waves for exact playback.
+The [ElevenLabs sound-effects skill](https://github.com/elevenlabs/skills/tree/main/sound-effects) supplies the generation parameters. Running `python tools/generate_canal_audio.py HeelL BootL` (cue names, or none for all 22) with `ELEVENLABS_API_KEY` in the process environment spends credits for missing recordings. It skips existing WAVs in `Saved/Canal/Audio`. Recordings are not in Git, so on a new machine running it without names pays for the whole bank again. Generated takes can vary. Keep the checked-in Sound Waves for exact playback.
 
-With the recordings present, run `python tools/prepare_canal_audio.py` with NumPy and SciPy, then `python tools/canal_build_mcp.py bake_audio` to import the edited WAVs. Run `verify_cast` to check the saved assets and loop flags.
+With the recordings present, run `python tools/prepare_canal_audio.py` with NumPy and SciPy, then `python tools/canal_build_mcp.py bake_audio` to import the edited WAVs. Cues without a local WAV keep their saved asset. Run `verify_cast` to check the saved assets and loop flags.
 
 ## Cast
 
@@ -67,7 +69,7 @@ python -B tools/test_canal_build_mcp.py
 
 ### Animation clips
 
-`tools/canal_anim/build_clips.py` needs the `storybook-character-animation` skill scripts under `~/.claude/skills`, or their folder in `SCA_SCRIPTS`. `make_specs.py` holds the walk and run key poses for each body in hip heights and degrees. Idle and the jump clips come from the skill's generators and the profiles beside it. `finish.py` curls the fingers, straightens Citizen B's legs and writes one FBX per clip to `Saved/Canal`. Review sheets, silhouettes and GIFs go to `Saved/CanalAnim/<name>/renders`, with the automatic checks in `validation.md`.
+`tools/canal_anim/build_clips.py` needs the `storybook-character-animation` skill scripts under `~/.claude/skills`, or their folder in `SCA_SCRIPTS`. `make_specs.py` holds the walk and run key poses for each body in hip heights and degrees. Idle and the jump clips come from the skill's generators and the profiles beside it. `finish.py` curls the fingers, re-solves both legs so the knees bend straight ahead, and writes one FBX per clip to `Saved/Canal`. Review sheets, silhouettes and GIFs go to `Saved/CanalAnim/<name>/renders`, with the automatic checks in `validation.md`.
 
 `prepare_street_cast.py` also repairs the supplied skins. Some sole and toe vertices of the player and Citizen A were bound to the other foot. Each boot now follows its own leg.
 
@@ -90,11 +92,11 @@ For weather changes alone, skip Blender and `bake_cast`. Run `python tools/canal
 ### Game smoke
 
 ```powershell
-& 'E:/UE/UE_5.9/Engine/Binaries/Win64/UnrealEditor-Cmd.exe' "$PWD/cnzoi.uproject" -game -RenderOffscreen -unattended -AudioMixer -DeterministicAudio -PCSP_AudioSmoke -nop4 -ResX=1280 -ResY=720 -windowed -PCSP_CanalSmoke -abslog="$PWD/Saved/Logs/CanalGame.log"
+& 'E:/UE/UE_5.9/Engine/Binaries/Win64/UnrealEditor-Cmd.exe' "$PWD/cnzoi.uproject" -game -RenderOffscreen -unattended -AudioMixer -DeterministicAudio -PCSP_AudioSmoke -UseFixedTimeStep -FPS=30 -nop4 -ResX=1280 -ResY=720 -windowed -PCSP_CanalSmoke -abslog="$PWD/Saved/Logs/CanalGame.log"
 python tools/check_canal_smoke.py
 ```
 
-The offline audio test writes `Saved/BouncedWavFiles/CanalMix.wav`. The checker rejects missing events, mid-air footsteps, a stale recording, silence and clipping. For a graphics-only pass, replace `-AudioMixer -DeterministicAudio -PCSP_AudioSmoke` with `-nosound`.
+The fixed time step keeps the recording complete when the PC is busy. Run it alone, since a second editor takes the same local port. The offline audio test writes `Saved/BouncedWavFiles/CanalMix.wav`. The checker rejects missing events, mid-air footsteps, a stale recording, silence and clipping. For a graphics-only pass, replace `-AudioMixer -DeterministicAudio -PCSP_AudioSmoke` with `-nosound`.
 
 Inspect `Saved/Canal/Frame1.png`, `Frame3.png`, `Jump.png`, `Frame5.png`, `Backstep.png`, `Frame7.png` and the `CanalSmoke` log entries for the morning observer, walking and jumping in sunset rain, night snow, walking toward the camera and restored citizen follow view. The checker also verifies sprint speed, airborne and grounded states, and the directions of A, D and S relative to the camera.
 

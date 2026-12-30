@@ -1,6 +1,10 @@
-"""Generate original Canal foley with the ElevenLabs sound-effects skill. Explicit, paid, offline authoring step."""
+"""Generate original Canal foley with the ElevenLabs sound-effects skill. Explicit, paid, offline authoring step.
+
+    python tools/generate_canal_audio.py HeelL HeelR ...   # name the cues to record, or none for all
+"""
 import json
 import os
+import sys
 from pathlib import Path
 import urllib.error
 import urllib.request
@@ -16,17 +20,33 @@ CUES = {
     "Cloth": (.6, "A single brief soft swish of a cotton cloak as the wearer strides, soft fabric rustle, isolated dry close studio foley, no other sounds."),
     "Jump": (.65, "A single athletic jump takeoff, quick leather sole scrape and airy upward cape flutter whoosh. Dry close foley, immediate, no music or voice."),
     "Land": (.7, "Landing after a jump on stone pavement, leather boots hit in one weighty double thump with brief cloth settling. Immediate, dry close foley."),
+    # Citizen A wears heeled ankle boots, Citizen B flat leather work boots.
+    "HeelL": (.5, "One single footstep of a woman's block heel ankle boot on a stone pavement, light crisp heel tick then a soft toe tap, dry isolated close foley."),
+    "HeelR": (.5, "One isolated light heel click of a lady's ankle boot walking on cobblestone, small and neat, immediate attack, dry studio foley."),
+    "BootL": (.55, "One single footstep of a man's heavy flat leather boot on stone pavement, low dull thud with a slight sole scuff, dry isolated close foley."),
+    "BootR": (.55, "One isolated relaxed footfall of a man's thick rubber and leather boot sole on cobblestone, soft deep knock, immediate attack, dry studio foley."),
+    "SnowL": (.6, "One single footstep pressing into fresh snow, short soft crunch, dry isolated close foley."),
+    "SnowR": (.6, "One isolated boot step in packed powder snow, compact squeaky crunch, immediate attack, dry close foley."),
+    "Splash": (.5, "One small light splash of a shoe stepping in a thin puddle on stone, a few tiny droplets, isolated dry close foley."),
+    "Wind": (16, "Seamless outdoor ambience. Soft cold winter wind drifting through a quiet old town street, gentle slow gusts, airy and muffled. No whistling, voices, traffic or music."),
+    "Birds": (18, "Seamless outdoor ambience. A few small songbirds chirping sparsely in leafy city trees on a calm sunny day, distant and gentle. No traffic, voices, water or music."),
+    "Canal": (14, "Seamless ambience of calm canal water gently lapping against stone walls, small soft ripples close by. No boats, birds, voices or music."),
+    "Click": (.5, "One tiny soft elegant user interface click, a delicate wooden and glass tap, very short, clean, no reverb tail."),
+    "Select": (.7, "One short gentle magical selection chime for a game interface, a single soft celesta note with a faint sparkle, warm and quiet."),
+    "Page": (.6, "One quick soft paper page turn for a game menu opening, light and smooth, close, clean, no other sounds."),
 }
+LOOPS = ("Rain", "Crowd", "Wind", "Birds", "Canal")
 
 
-def generate():
+def generate(names):
     OUT.mkdir(parents=True, exist_ok=True)
-    for name, (seconds, prompt) in CUES.items():
+    for name in names:
+        seconds, prompt = CUES[name]
         path = OUT / (name + ".wav")
         if path.exists():
             continue
         data = dict(text=prompt, model_id="eleven_text_to_sound_v3", duration_seconds=seconds,
-                    loop=name in ("Rain", "Crowd"), prompt_influence=.48)
+                    loop=name in LOOPS, prompt_influence=.48)
         request = urllib.request.Request(
             "https://api.elevenlabs.io/v1/sound-generation?output_format=wav_44100",
             data=json.dumps(data).encode(),
@@ -44,4 +64,4 @@ def generate():
 
 
 if __name__ == "__main__":
-    generate()
+    generate(sys.argv[1:] or CUES)

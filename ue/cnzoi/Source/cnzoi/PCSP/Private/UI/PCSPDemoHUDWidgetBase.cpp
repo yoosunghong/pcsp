@@ -1,4 +1,5 @@
 #include "UI/PCSPDemoHUDWidgetBase.h"
+#include "CanalWeather.h"
 #include "CanalLayout.h"
 #include "CanalPainter.h"
 #include "CanalText.h"
@@ -518,7 +519,12 @@ void UPCSPDemoHUDWidgetBase::ShowPerformance(bool bShow)
 }
 
 // A clicked button keeps the keyboard, and Tab or Space would then act on it instead of the game.
-void UPCSPDemoHUDWidgetBase::ReturnFocus() { UWidgetBlueprintLibrary::SetFocusToGameViewport(); }
+void UPCSPDemoHUDWidgetBase::ReturnFocus()
+{
+	// Every real button reports here first.
+	ACanalWeather::PlayInterface(this, TEXT("Click"), .4f);
+	UWidgetBlueprintLibrary::SetFocusToGameViewport();
+}
 void UPCSPDemoHUDWidgetBase::MenuToggle() { DemoController->ToggleMenu(); }
 void UPCSPDemoHUDWidgetBase::MenuObserve() { DemoController->ShowView(0); }
 void UPCSPDemoHUDWidgetBase::MenuWalk() { DemoController->ShowView(1); }

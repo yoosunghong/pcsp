@@ -8,15 +8,15 @@
 
 namespace
 {
-const TCHAR* const Section = TEXT("PCSPDemo");
-const TCHAR* const Key = TEXT("Korean");
+const TCHAR* const ConfigSection = TEXT("PCSPDemo");
+const TCHAR* const ConfigKey = TEXT("Korean");
 
 bool FirstLanguage()
 {
     if (FParse::Param(FCommandLine::Get(), TEXT("DemoEnglish"))) { return false; }
     if (FParse::Param(FCommandLine::Get(), TEXT("DemoKorean"))) { return true; }
     bool bSaved = false;
-    if (GConfig && GConfig->GetBool(Section, Key, bSaved, GGameUserSettingsIni)) { return bSaved; }
+    if (GConfig && GConfig->GetBool(ConfigSection, ConfigKey, bSaved, GGameUserSettingsIni)) { return bSaved; }
     // Development runs stay in English unless someone switched.
     return PCSP_PORTABLE_DEMO && FPlatformMisc::GetDefaultLocale().StartsWith(TEXT("ko"));
 }
@@ -35,7 +35,7 @@ void CanalText::SetKorean(bool bKorean)
     Current() = bKorean;
     if (GConfig)
     {
-        GConfig->SetBool(Section, Key, bKorean, GGameUserSettingsIni);
+        GConfig->SetBool(ConfigSection, ConfigKey, bKorean, GGameUserSettingsIni);
         GConfig->Flush(false, GGameUserSettingsIni);
     }
 }
